@@ -123,8 +123,8 @@
 
   <div class="middle">
   <div class="folders">
-    <span class="head">
-      <span>{t("folders_title")}</span>
+    <div class="headrow">
+      <span class="label head">{t("folders_title")}</span>
       <button
         type="button"
         class="add"
@@ -134,7 +134,7 @@
       >
         <Icon name="plus" size={12} />
       </button>
-    </span>
+    </div>
     <ul>
       <li>
         <button type="button" class="rootrow" class:on={app.folder === null} data-press onclick={() => pick(null)}>
@@ -190,7 +190,7 @@
   </div>
 
   <div class="filters">
-    <span class="label head">{t("filter_title")}</span>
+    <div class="headrow"><span class="label head">{t("filter_title")}</span></div>
     <ul>
       {#each filters as f (f.id)}
         <li>
@@ -287,6 +287,11 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     border: 2px solid var(--rail-line);
+  }
+  @media (max-height: 760px) {
+    .stats {
+      display: none;
+    }
   }
   .stat {
     display: grid;
@@ -421,27 +426,32 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    overflow: hidden;
+    gap: 12px;
+    margin-right: -8px;
+    padding-right: 8px;
+    overflow-y: auto;
   }
   .folders {
+    flex: 0 1 auto;
+    min-height: 96px;
     display: flex;
     flex-direction: column;
     gap: 8px;
     padding-top: 12px;
     border-top: 2px solid var(--rail-line);
   }
-  .folders .head {
+  .headrow {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    min-height: 24px;
     padding: 0 8px;
   }
   .add {
     display: grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     border: 1.5px solid var(--rail-line);
     background: var(--rail-deep);
     color: var(--rail-muted);
@@ -450,12 +460,15 @@
     border-color: var(--t-accent);
     color: var(--t-accent);
   }
+  .folders ul,
+  .filters ul {
+    min-height: 0;
+    margin: 0 -8px 0 0;
+    padding: 0 8px 0 0;
+    overflow-y: auto;
+  }
   .folders ul {
-    margin: 0;
-    padding: 0;
     list-style: none;
-    max-height: none;
-    overflow: visible;
   }
   .folders li.over {
     outline: 2px dashed var(--t-accent);
@@ -465,9 +478,9 @@
   .frow {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     width: 100%;
-    padding: 5px 8px;
+    padding: 6px 8px;
     border: 0;
     background: none;
     color: var(--rail-ink);
@@ -536,36 +549,27 @@
     background: var(--rail-deep);
     box-shadow: inset 4px 0 0 var(--t-accent);
   }
-  .folders .fcount {
-    min-width: 24px;
-    padding: 0 4px;
-    border: 1.5px solid var(--rail-line);
-    color: var(--rail-muted);
-    font-size: 10.5px;
-    text-align: center;
-  }
   .filters {
-    flex: 1;
-    min-height: 88px;
+    flex: 1 1 auto;
+    min-height: 120px;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding-top: 14px;
+    padding-top: 12px;
     border-top: 2px solid var(--rail-line);
   }
   .head {
     color: var(--rail-muted);
     font-size: 10px;
   }
-  .filters ul {
-    overflow: auto;
-    margin-right: -8px;
-    padding-right: 8px;
-  }
+  .middle::-webkit-scrollbar-track,
+  .folders ul::-webkit-scrollbar-track,
   .filters ul::-webkit-scrollbar-track {
     background: var(--rail);
     border-left: 0;
   }
+  .middle::-webkit-scrollbar-thumb,
+  .folders ul::-webkit-scrollbar-thumb,
   .filters ul::-webkit-scrollbar-thumb {
     background: var(--rail-line);
     border-color: var(--rail);

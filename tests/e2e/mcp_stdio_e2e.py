@@ -5,6 +5,7 @@ import base64
 import json
 import os
 import pathlib
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -16,6 +17,16 @@ BASE = os.getenv("CLOUTFOX_URL", "http://127.0.0.1:8000").rstrip("/")
 TOKEN = os.environ.get("CLOUTFOX_API_TOKEN", "")
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 results = []
+
+
+async def local_tools():
+    """The tools this checkout defines: what a client must see."""
+    import sys as _sys
+
+    _sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+    from src.mcp_server.server import mcp
+
+    return await mcp.list_tools()
 
 
 def check(name, cond, detail=""):
@@ -60,7 +71,7 @@ def text_of(result):
 
 async def main():
     params = StdioServerParameters(
-        command=os.path.join(ROOT, ".venv", "Scripts", "python.exe"),
+        command=sys.executable,
         args=["-m", "src.mcp_server"],
         cwd=ROOT,
         env={**os.environ, "CLOUTFOX_URL": BASE, "CLOUTFOX_API_TOKEN": TOKEN},
@@ -69,7 +80,14 @@ async def main():
         init = await session.initialize()
         check("MCP initialize", init.serverInfo.name == "cloutfox", init.serverInfo)
         tools = (await session.list_tools()).tools
-        check("MCP lists 27 tools", len(tools) == 27, len(tools))
+        names = {t.name for t in tools}
+        expected = {t.name for t in await local_tools()}
+        check("MCP lists every tool", names == expected, sorted(names ^ expected) or len(names))
+        check(
+            "page-control tools of 3.2",
+            {"browser_download", "browser_downloads", "browser_console", "browser_network"}
+            <= names,
+        )
 
         async def call(tool, **args):
             r = await session.call_tool(tool, args)

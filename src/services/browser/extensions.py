@@ -15,10 +15,13 @@ import shutil
 import zipfile
 
 from ...core.config import EXTENSIONS_DIR
+from ...utils.archive import ArchiveTooLarge, check_size
 from ...utils.fs import remove_tree
 
 # Written at install when the file type says which browser the extension is for.
 _ENGINE_MARK = ".cloutfox-engine"
+MAX_EXTENSION_BYTES = 512 * 1024 * 1024
+MAX_EXTENSION_FILES = 20_000
 _ENGINES = ("camoufox", "chrome")
 
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -127,6 +130,10 @@ def install(source: str) -> str:
             shutil.copytree(src, target)
         else:
             with zipfile.ZipFile(src) as archive:
+                try:
+                    check_size(archive, root(), MAX_EXTENSION_BYTES, MAX_EXTENSION_FILES)
+                except ArchiveTooLarge as e:
+                    raise ExtensionError(str(e)) from e
                 base = target.resolve()
                 for member in archive.infolist():
                     dest = (target / member.filename).resolve()

@@ -10,7 +10,8 @@ class NavigateRequest(BaseModel):
 
 class ClickRequest(BaseModel):
     selector: str = Field(
-        description="Playwright selector: CSS, text=..., or role=button[name='...']"
+        description="A ref from the snapshot (e12) or a Playwright selector: CSS, text=..., "
+        "role=button[name='...']"
     )
     timeout: int = Field(10_000, ge=100, le=120_000)
 
@@ -82,8 +83,19 @@ class DialogsRequest(BaseModel):
 
 
 class WaitRequest(BaseModel):
-    selector: str
+    selector: str | None = Field(None, description="Selector or snapshot ref to wait for")
+    state: Literal["attached", "detached", "visible", "hidden"] = "visible"
+    load_state: Literal["load", "domcontentloaded", "networkidle"] | None = None
     timeout: int = Field(15_000, ge=100, le=120_000)
+
+
+class DownloadRequest(BaseModel):
+    url: str | None = Field(None, description="Open this URL in a background tab and save it")
+    selector: str | None = Field(None, description="Click this element and save the download")
+    timeout: int = Field(60_000, ge=1_000, le=600_000)
+    max_chars: int = Field(
+        20_000, ge=0, le=200_000, description="Text of a text file to return; 0: none"
+    )
 
 
 class EvaluateRequest(BaseModel):

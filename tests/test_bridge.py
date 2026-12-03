@@ -226,3 +226,25 @@ def test_restart_starts_a_helper_then_closes(bridge, monkeypatch):
     monkeypatch.setattr(bridge, "_quit_soon", lambda: quits.append(True))
     assert "message" in bridge.restart_app()
     assert spawned and quits == [True]
+
+
+def test_mcp_where_is_translated(bridge, monkeypatch):
+    from src.core import strings
+
+    monkeypatch.setattr(strings, "_ACTIVE", strings._ACTIVE)
+    strings.set_language("ru")
+    configs = {c["id"]: c for c in bridge.mcp_info(False)["configs"]}
+    assert configs["claude-code"]["where"] == strings.get_string("mcp_where_terminal")
+    assert configs["cursor"]["where"].endswith("mcp.json")
+
+
+def test_open_downloads_opens_the_profile_folder(bridge, monkeypatch, tmp_path):
+    from src.services.browser import control
+    from src.ui import bridge as bridge_mod
+
+    monkeypatch.setattr(control, "DOWNLOAD_DIR", str(tmp_path / "dl"))
+    opened = []
+    monkeypatch.setattr(bridge_mod.Bridge, "_open_folder", lambda self, f: opened.append(f) or {})
+    assert bridge.open_downloads("shop-01") == {}
+    assert opened == [tmp_path / "dl" / "shop-01"]
+    assert "error" in bridge.open_downloads("../etc")

@@ -22,6 +22,7 @@
     { id: "clone", label: t("menu_clone"), icon: "copy" },
     { id: "move", label: t("folder_move"), icon: "folder", disabled: row.temporary },
     { id: "activity", label: t("menu_activity"), icon: "bot" },
+    { id: "downloads", label: t("menu_downloads"), icon: "import", disabled: row.temporary },
     { id: "encryption", label: t("menu_encryption"), icon: "lock", disabled: busy || row.temporary },
     { id: "wireguard", label: t("menu_wireguard"), icon: "tunnel", disabled: busy || row.temporary },
     { id: "export", label: t("export_profile"), icon: "export", disabled: row.temporary },
@@ -96,8 +97,8 @@
   </div>
 
   <div class="cell geo">
-    {#if row.timezone}<span class="data ellipsis">{row.timezone}</span>{:else}<span class="plain dim">{t("follows_ip")}</span>{/if}
-    {#if row.locale}<span class="minor mono">{row.locale}</span>{:else}<span class="minor">{t("follows_ip")}</span>{/if}
+    {#if row.timezone}<span class="data ellipsis">{row.timezone}</span>{:else}<span class="plain dim">{t("tz_follows_ip")}</span>{/if}
+    {#if row.locale}<span class="minor mono">{row.locale}</span>{:else}<span class="minor">{t("locale_follows_ip")}</span>{/if}
   </div>
 
   <div class="cell status"><Stamp {row} /></div>

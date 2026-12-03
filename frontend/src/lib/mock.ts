@@ -145,6 +145,7 @@ export function mockApi(): Api {
     profiles_move: async () => ({}),
     diagnostics_export: async () => ({ message: "dev: the file is not written" }),
     open_data_folder: async () => ({}),
+    open_downloads: async () => ({}),
     update_check: async () => ({ available: false, current: "dev", latest: "dev", url: "", skipped: false, message: "dev: no updates" }),
     update_install: async () => ({ message: "dev: no download" }),
     update_dismiss: async () => ({}),
@@ -157,6 +158,8 @@ export function mockApi(): Api {
   };
   return new Proxy(api as Api, {
     get(target, prop: string) {
+      // Not a thenable: resolving a promise with it would wait for a `then` forever.
+      if (prop === "then") return undefined;
       return (target as unknown as Record<string, unknown>)[prop] ?? (async () => ({}));
     },
   });

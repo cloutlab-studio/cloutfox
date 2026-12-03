@@ -14,6 +14,7 @@ from ..schemas.page import (
     ClickAtRequest,
     ClickRequest,
     DialogsRequest,
+    DownloadRequest,
     DragRequest,
     EvaluateRequest,
     HoverRequest,
@@ -76,9 +77,15 @@ def reload(name: str, pm=_PM, bl=_BL) -> dict:
 
 
 @router.get("/snapshot")
-def snapshot(name: str, max_chars: int = Query(40_000, ge=500, le=200_000), pm=_PM, bl=_BL) -> dict:
-    """Accessibility tree of the active tab, the best view for choosing selectors."""
-    return _run(name, pm, bl, "snapshot", {"max_chars": max_chars})
+def snapshot(
+    name: str,
+    max_chars: int = Query(40_000, ge=500, le=200_000),
+    refs: bool = Query(True, description="Mark elements with [ref=e12] and include iframes"),
+    pm=_PM,
+    bl=_BL,
+) -> dict:
+    """Accessibility tree of the active tab; its refs work in place of selectors."""
+    return _run(name, pm, bl, "snapshot", {"max_chars": max_chars, "refs": refs})
 
 
 @router.get("/text")
@@ -161,6 +168,64 @@ def dialogs(name: str, body: DialogsRequest, pm=_PM, bl=_BL) -> dict:
 @router.post("/wait")
 def wait_for(name: str, body: WaitRequest, pm=_PM, bl=_BL) -> dict:
     return _run(name, pm, bl, "wait_for", body.model_dump())
+
+
+@router.post("/download")
+def download(name: str, body: DownloadRequest, pm=_PM, bl=_BL) -> dict:
+    """Save a file through the browser: click a selector, or open a URL in a background tab.
+    Files go to CLOUTFOX_DOWNLOAD_DIR/<profile>; text files come back as text too."""
+    return _run(name, pm, bl, "download", body.model_dump(), timeout=body.timeout / 1000 + 30)
+
+
+@router.get("/downloads")
+def downloads(
+    name: str,
+    limit: int = Query(20, ge=1, le=50),
+    clear: bool = False,
+    pm=_PM,
+    bl=_BL,
+) -> dict:
+    """Files the browser downloaded since it started, the person's included."""
+    return _run(name, pm, bl, "downloads", {"limit": limit, "clear": clear})
+
+
+@router.get("/console")
+def console(
+    name: str,
+    errors_only: bool = False,
+    tab: str = Query("active", pattern="^(active|all)$"),
+    limit: int = Query(100, ge=1, le=300),
+    clear: bool = False,
+    pm=_PM,
+    bl=_BL,
+) -> dict:
+    """Console messages and uncaught errors of the active tab (or all tabs)."""
+    params = {"errors_only": errors_only, "tab": tab, "limit": limit, "clear": clear}
+    return _run(name, pm, bl, "console", params)
+
+
+@router.get("/network")
+def network(
+    name: str,
+    match: str | None = Query(None, max_length=500),
+    failed_only: bool = False,
+    include_assets: bool = False,
+    tab: str = Query("active", pattern="^(active|all)$"),
+    limit: int = Query(100, ge=1, le=500),
+    clear: bool = False,
+    pm=_PM,
+    bl=_BL,
+) -> dict:
+    """Requests of the active tab (or all tabs): method, URL, status, resource type."""
+    params = {
+        "match": match,
+        "failed_only": failed_only,
+        "include_assets": include_assets,
+        "tab": tab,
+        "limit": limit,
+        "clear": clear,
+    }
+    return _run(name, pm, bl, "network", params)
 
 
 @router.get("/screenshot", responses={200: {"content": {"image/png": {}}}})

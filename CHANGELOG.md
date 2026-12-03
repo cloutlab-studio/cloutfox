@@ -1,5 +1,29 @@
 # Changelog
 
+## [3.2.0] - 2026-12-03
+
+### Added
+- `browser_snapshot` marks every element with a ref (`e12`, or `f1e3` inside an iframe) and now includes iframes, so captcha and payment frames are visible. Every tool that takes a selector accepts the ref, so agents no longer need to guess CSS or role selectors.
+- `browser_download` saves a file through the profile's own browser: click a link, or open a URL in a background tab with the profile's proxy, cookies and TLS fingerprint. It returns the saved path and, for logs, JSON and CSV, the text. `browser_downloads` lists what the browser downloaded.
+- `browser_console` and `browser_network` show the console messages, uncaught page errors and requests of the active tab (or all tabs), for debugging a page without opening its developer tools. The Chrome engine keeps page console calls hidden from DevTools, as sites check for that, so there the console shows only the browser's own messages.
+- ⋮ → "Open downloads" opens the folder where the profile's browser keeps its downloads.
+- `browser_wait_for` waits for an element to disappear (`state: hidden`) or for the page to go quiet (`load_state: networkidle`).
+
+### Fixed
+- With a few folders, the filter list in the side rail was cut off in a window of the default height. The folder tree and the filters now scroll on their own, and in a window lower than 760 px the two counters at the top give way (the page header shows the same numbers).
+- `npm run dev` stopped on the start screen: the mock bridge answered every property, `then` included, so the page waited for it forever.
+- Files downloaded in a profile were deleted when the browser closed: Playwright kept them in its temporary folder under random names. Every download now lands in `~/Downloads/CloutFox/<profile>` under its own name (`CLOUTFOX_DOWNLOAD_DIR` moves it).
+
+### Changed
+- The timezone and locale column says "Timezone by IP" and "Language by IP" instead of "Follows IP" twice.
+- The folder and filter lists in the side rail share one row height, one counter size and one heading style.
+- The AI agents page shows where to paste the command in the interface language, and the example prompt is no longer in italics.
+- The automatic update hint names the server it asks (`software.cloutlab.studio`, GitHub as the fallback) and the checksum check.
+
+### Security
+- Importing a profile ZIP, installing an extension and restoring a backup check the archive before unpacking: an archive that unpacks to more than its limit, or would leave less than 1 GB free on the disk, is refused with nothing written. A small crafted archive could fill the disk before.
+- The panel window refuses to navigate anywhere but its own local server before the page loads. Before, a foreign page was sent back only after it had loaded and run its scripts next to the panel's bridge.
+
 ## [3.1.3] - 2026-11-21
 
 ### Upgrading

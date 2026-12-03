@@ -78,6 +78,8 @@ UPLOAD_DIRS = [
     for d in _env("UPLOAD_DIRS", os.pathsep.join(["~/Pictures", "~/Videos"])).split(os.pathsep)
     if d.strip()
 ]
+# Where each profile's downloads are kept, one folder per profile.
+DOWNLOAD_DIR = _env("DOWNLOAD_DIR", os.path.join("~", "Downloads", "CloutFox"))
 UPLOAD_EXTENSIONS = {
     "." + e.strip().lower().lstrip(".")
     for e in _env(

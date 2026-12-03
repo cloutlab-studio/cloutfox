@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import os
+import pathlib
 import time
 import urllib.error
 import urllib.request
@@ -13,6 +14,16 @@ from mcp.client.streamable_http import streamablehttp_client
 URL = os.getenv("CLOUTFOX_URL", "http://127.0.0.1:8000").rstrip("/") + "/mcp"
 TOKEN = os.environ.get("CLOUTFOX_API_TOKEN", "")
 results = []
+
+
+async def local_tools():
+    """The tools this checkout defines: what a client must see."""
+    import sys as _sys
+
+    _sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+    from src.mcp_server.server import mcp
+
+    return await mcp.list_tools()
 
 
 def check(name, cond, detail=""):
@@ -53,7 +64,14 @@ async def main():
         init = await s.initialize()
         check("initialize over HTTP", init.serverInfo.name == "cloutfox")
         tools = (await s.list_tools()).tools
-        check("27 tools over HTTP", len(tools) == 27, len(tools))
+        names = {t.name for t in tools}
+        expected = {t.name for t in await local_tools()}
+        check("every tool over HTTP", names == expected, sorted(names ^ expected) or len(names))
+        check(
+            "page-control tools of 3.2",
+            {"browser_download", "browser_downloads", "browser_console", "browser_network"}
+            <= names,
+        )
 
         async def call(tool, **args):
             r = await s.call_tool(tool, args)

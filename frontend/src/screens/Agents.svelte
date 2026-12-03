@@ -217,7 +217,6 @@
     border: 2px dashed var(--t-line);
     background: var(--t-bg);
     font-size: 15px;
-    font-style: italic;
     text-align: left;
   }
   .prompt span {

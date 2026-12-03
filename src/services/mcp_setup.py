@@ -8,6 +8,7 @@ import sys
 from dataclasses import asdict, dataclass
 
 TOKEN_PLACEHOLDER = "<CLOUTFOX_API_TOKEN>"
+WHERE_TERMINAL = "Terminal"
 MCP_SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "cloutfox_mcp.py"
 
 
@@ -56,7 +57,7 @@ def build_configs(
         ClientConfig(
             id="claude-code",
             name="Claude Code",
-            where="Terminal",
+            where=WHERE_TERMINAL,
             language="bash",
             code=f"claude mcp add --transport http cloutfox {mcp_url}{header_flag}",
         ),

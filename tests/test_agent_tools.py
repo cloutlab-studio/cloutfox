@@ -151,3 +151,46 @@ def test_api_human_request_round_trip(app):
     container.human_requests.answer(request_id, True)
     assert client.get(f"/api/v1/browser/a/human/{request_id}").json()["status"] == "done"
     assert client.get(f"/api/v1/browser/b/human/{request_id}").status_code == 404
+
+
+def test_api_agent_kit_routes_forward_their_params(app):
+    client, container, calls = app
+    client.post("/api/v1/profiles", json={"name": "a"})
+    client.post("/api/v1/browser/a/launch")
+    base = "/api/v1/browser/a/page"
+    assert client.get(f"{base}/snapshot?refs=false").status_code == 200
+    assert client.post(f"{base}/download", json={"url": "https://x.example/log"}).status_code == 200
+    assert client.get(f"{base}/downloads?limit=5").status_code == 200
+    assert client.get(f"{base}/console?errors_only=true&tab=all").status_code == 200
+    assert client.get(f"{base}/network?match=api&failed_only=true").status_code == 200
+    assert client.post(f"{base}/wait", json={"load_state": "networkidle"}).status_code == 200
+    assert client.get(f"{base}/console?tab=other").status_code == 422
+    assert calls[-6:] == [
+        ("snapshot", {"max_chars": 40_000, "refs": False}),
+        (
+            "download",
+            {
+                "url": "https://x.example/log",
+                "selector": None,
+                "timeout": 60_000,
+                "max_chars": 20_000,
+            },
+        ),
+        ("downloads", {"limit": 5, "clear": False}),
+        ("console", {"errors_only": True, "tab": "all", "limit": 100, "clear": False}),
+        (
+            "network",
+            {
+                "match": "api",
+                "failed_only": True,
+                "include_assets": False,
+                "tab": "active",
+                "limit": 100,
+                "clear": False,
+            },
+        ),
+        (
+            "wait_for",
+            {"selector": None, "state": "visible", "load_state": "networkidle", "timeout": 15_000},
+        ),
+    ]

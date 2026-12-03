@@ -196,15 +196,19 @@ claude mcp add --transport http cloutfox http://127.0.0.1:8000/mcp
 | `export_cookies`, `import_cookies`, `get_fingerprint`, `reset_fingerprint` | куки и отпечаток остановленного профиля |
 | `check_proxy`, `check_profile_ip` | проверка прокси и расхождений гео |
 | `browser_navigate`, `browser_back`, `browser_forward`, `browser_reload` | переходы |
-| `browser_snapshot`, `browser_get_text`, `browser_screenshot` | чтение страницы |
+| `browser_snapshot`, `browser_get_text`, `browser_screenshot` | чтение страницы; в снимке у элементов есть ссылки (`e12`, `f1e3` внутри iframe), их принимает как `selector` любой инструмент |
 | `browser_click`, `browser_click_at`, `browser_hover`, `browser_drag` | мышь |
 | `browser_type` (`delay_ms`), `browser_keyboard_type`, `browser_press` | клавиатура |
 | `browser_scroll`, `browser_select`, `browser_wait_for`, `browser_pause` | прокрутка, списки, ожидание |
 | `browser_upload` | файлы в `<input type=file>` или в окно выбора файла |
+| `browser_download`, `browser_downloads` | сохранить файл через браузер (ссылка для клика или адрес) и получить путь и текст; список загрузок |
+| `browser_console`, `browser_network` | консоль, ошибки страницы и запросы вкладки, для отладки (в движке Chrome консоль показывает только сообщения самого браузера) |
 | `browser_dialogs` | alert/confirm/prompt: последние диалоги и как отвечать на следующие |
 | `browser_evaluate`, `browser_tabs`, `browser_tab_new`, `browser_tab_select`, `browser_tab_close` | JS и вкладки |
 
 `browser_upload` берёт только медиафайлы (`CLOUTFOX_UPLOAD_EXTENSIONS`: картинки, видео, аудио) из `CLOUTFOX_UPLOAD_DIRS` (по умолчанию `~/Pictures` и `~/Videos`) и отказывает для скрытых путей и файлов, похожих на ключи (`.kdbx`, `.pem`, `.key`, `id_*` и т. п.): агент читает чужие страницы, и его могут попросить «загрузить» SSH-ключ или документы. Свою папку с материалами добавьте в `.env`: `CLOUTFOX_UPLOAD_DIRS=~/Pictures:~/Videos:~/work/posts`.
+
+Каждая загрузка, агента или ваша, остаётся в `~/Downloads/CloutFox/<профиль>` (`CLOUTFOX_DOWNLOAD_DIR`). `browser_download` с `url` открывает адрес в фоновой вкладке того же браузера, поэтому запрос идёт с прокси, куки и TLS-отпечатком профиля.
 
 Каждое действие агента на странице записывается в журнал профиля (⋮ → «Журнал агента», `GET /browser/{name}/activity`). В журнал попадают селекторы, клавиши и координаты. Набранный текст, ответы на диалоги и скрипты сохраняются только как длина, у адресов отрезаются параметры после `?`. Когда агент вызывает `request_human`, панель закрывается карточкой с его просьбой и кнопками «Показать окно», «Готово» и «Не могу». Окно CloutFox при этом разворачивается и держится поверх остальных окон, пока вы не ответите, и звучит короткий сигнал. В режиме `CLOUTFOX_HEADLESS=true` окна браузера нет, и ответ сообщает об этом агенту.
 
@@ -219,6 +223,7 @@ claude mcp add --transport http cloutfox http://127.0.0.1:8000/mcp
 | `CLOUTFOX_LANG` | язык системы | язык интерфейса: `ru` или `en` |
 | `CLOUTFOX_HOME` | `~/.local/share/cloutfox`, на Windows `%LOCALAPPDATA%\CloutFox` | папка данных (можно задать в `.env`) |
 | `CLOUTFOX_UPLOAD_DIRS` | `~/Pictures:~/Videos` | откуда `browser_upload` может брать файлы |
+| `CLOUTFOX_DOWNLOAD_DIR` | `~/Downloads/CloutFox` | куда сохраняются загрузки, по папке на профиль |
 | `CLOUTFOX_UPLOAD_EXTENSIONS` | картинки, видео, аудио | какие типы файлов можно загружать |
 | `CLOUTFOX_HEADLESS` | `false` | `true`: браузеры без окон |
 | `CLOUTFOX_RESTORE_TABS` | `true` | открывать вкладки прошлого запуска |

@@ -34,6 +34,7 @@ from ..core.config import (
     VAULT_FILE,
 )
 from ..core.logging import get_logger
+from ..utils.archive import ArchiveTooLarge, check_size
 from ..utils.fs import open_private
 from .profile.manager import TEMP_PREFIX
 from .security import crypto
@@ -43,6 +44,8 @@ from .security.vault import Vault
 logger = get_logger("backup")
 
 PREFIX = "cloutfox-backup-"
+MAX_RESTORE_BYTES = 512 * 1024**3
+MAX_RESTORE_FILES = 2_000_000
 MAGIC = b"CFXB1\n"
 _FILES = {
     "profiles.json": PROFILES_FILE,
@@ -157,6 +160,10 @@ def restore(backup: str, target_dir: str, secret: str | None = None) -> int:
             shutil.copyfileobj(src, plain)
         plain.seek(0)
         with zipfile.ZipFile(plain) as archive:
+            try:
+                check_size(archive, target, MAX_RESTORE_BYTES, MAX_RESTORE_FILES)
+            except ArchiveTooLarge as e:
+                raise BackupError(str(e)) from e
             base = target.resolve()
             for member in archive.infolist():
                 if not (target / member.filename).resolve().is_relative_to(base):

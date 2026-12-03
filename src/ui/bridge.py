@@ -1120,7 +1120,18 @@ class Bridge:
         """Reveal the folder with profiles, logs and settings in the file manager."""
         from ..core.config import PROFILES_FILE
 
-        folder = pathlib.Path(PROFILES_FILE).resolve().parent
+        return self._open_folder(pathlib.Path(PROFILES_FILE).resolve().parent)
+
+    def open_downloads(self, name: str) -> dict:
+        """Reveal the folder where this profile's browser keeps its downloads."""
+        from ..services.browser.control import download_dir_for
+
+        valid, message = validate_profile_name(name)
+        if not valid:
+            return _error(message)
+        return self._open_folder(pathlib.Path(download_dir_for(name)))
+
+    def _open_folder(self, folder: pathlib.Path) -> dict:
         try:
             folder.mkdir(parents=True, exist_ok=True)
             if sys.platform == "win32":
@@ -1141,11 +1152,11 @@ class Bridge:
         if API_TOKEN:
             token = API_TOKEN if real_token else mcp_setup.TOKEN_PLACEHOLDER
         configs = mcp_setup.build_configs(MCP_URL, token, local=True, api_url=API_URL)
-        return {
-            "url": MCP_URL,
-            "has_token": bool(API_TOKEN),
-            "configs": mcp_setup.as_dicts(configs),
-        }
+        dicts = mcp_setup.as_dicts(configs)
+        for config in dicts:
+            if config["where"] == mcp_setup.WHERE_TERMINAL:
+                config["where"] = get_string("mcp_where_terminal")
+        return {"url": MCP_URL, "has_token": bool(API_TOKEN), "configs": dicts}
 
     def mcp_health(self) -> dict:
         try:

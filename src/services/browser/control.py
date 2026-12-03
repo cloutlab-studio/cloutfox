@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import mimetypes
 import os
 import re
 import secrets
+import time
 from collections import deque
 from collections.abc import Callable
 from typing import Any
@@ -21,7 +23,7 @@ from urllib.parse import unquote, urlparse
 
 from aiohttp import web
 
-from ...core.config import UPLOAD_DIRS, UPLOAD_EXTENSIONS
+from ...core.config import DOWNLOAD_DIR, UPLOAD_DIRS, UPLOAD_EXTENSIONS
 
 ALLOWED_SCHEMES = ("http", "https", "about")
 MAX_FULL_PAGE_HEIGHT = 16_384
@@ -32,6 +34,16 @@ MAX_PAUSE_MS = 60_000
 # Never handed to a website even inside an allowed directory.
 SECRET_SUFFIXES = (".kdbx", ".key", ".pem", ".p12", ".pfx", ".age", ".env", ".asc", ".gpg")
 TOKEN_HEADER = "X-Control-Token"
+MAX_DOWNLOAD_BYTES = 256 * 1024 * 1024
+KEEP_DOWNLOADS = 50
+KEEP_CONSOLE = 300
+KEEP_NETWORK = 500
+ASSET_TYPES = {"image", "font", "stylesheet", "media"}
+TEXT_TYPES = ("text/", "application/json", "application/xml", "application/javascript")
+TEXT_SUFFIXES = (".txt", ".log", ".json", ".csv", ".md", ".xml", ".html", ".htm", ".yaml", ".yml")
+# A ref from snapshot(): "e12", "f1e3" inside an iframe, also "ref=e12".
+_REF = re.compile(r"^(?:aria-ref=|ref=)?((?:f\d+)?e\d+)$")
+_UNSAFE_NAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 
 class ControlError(Exception):
@@ -117,6 +129,59 @@ def _check_files(
     return resolved
 
 
+def _target(selector: str) -> str:
+    """A snapshot ref becomes Playwright's aria-ref selector; anything else stays."""
+    match = _REF.match(selector.strip())
+    return f"aria-ref={match.group(1)}" if match else selector
+
+
+def download_dir_for(profile_name: str) -> str:
+    return os.path.join(os.path.realpath(os.path.expanduser(DOWNLOAD_DIR)), profile_name)
+
+
+def _safe_name(name: str) -> str:
+    name = os.path.basename(name.replace("\\", "/"))
+    name = _UNSAFE_NAME.sub("_", name).strip(" .")
+    return name[:180] or "download"
+
+
+def _reserve(directory: str, name: str) -> str:
+    """Create an empty file under a free name, so two downloads never share one."""
+    os.makedirs(directory, exist_ok=True)
+    stem, ext = os.path.splitext(name)
+    for n in range(1000):
+        path = os.path.join(directory, name if n == 0 else f"{stem} ({n}){ext}")
+        try:
+            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+            return path
+        except FileExistsError:
+            continue
+    raise ControlError(f"No free file name for '{name}' in {directory}")
+
+
+def _name_from(url: str, content_type: str) -> str:
+    base = os.path.basename(urlparse(url).path) or "download"
+    if not os.path.splitext(base)[1]:
+        ext = mimetypes.guess_extension(content_type.split(";")[0].strip()) or ""
+        base += ext
+    return _safe_name(unquote(base))
+
+
+def _is_text(content_type: str, path: str) -> bool:
+    return content_type.lower().startswith(TEXT_TYPES) or path.lower().endswith(TEXT_SUFFIXES)
+
+
+def _read_text(path: str, limit: int) -> tuple[str, bool]:
+    with open(path, "rb") as f:
+        raw = f.read(limit * 4 + 4)
+    return _truncate(raw.decode("utf-8", errors="replace"), limit)
+
+
+def _public(entries: Any, limit: int) -> list[dict[str, Any]]:
+    items = list(entries)[-limit:] if limit > 0 else []
+    return [{k: v for k, v in e.items() if not k.startswith("_")} for e in items]
+
+
 def _truncate(text: str, limit: int) -> tuple[str, bool]:
     if len(text) <= limit:
         return text, False
@@ -126,15 +191,132 @@ def _truncate(text: str, limit: int) -> tuple[str, bool]:
 class PageController:
     """Executes control actions against a Playwright BrowserContext."""
 
-    def __init__(self, context: Any) -> None:
+    def __init__(self, context: Any, downloads_dir: str | None = None) -> None:
         self._context = context
         self._current: Any = None
         self._dialog_accept = False
         self._prompt_text: str | None = None
         self._dialogs: deque[dict[str, Any]] = deque(maxlen=20)
+        self._downloads_dir = downloads_dir
+        self._downloads: deque[dict[str, Any]] = deque(maxlen=KEEP_DOWNLOADS)
+        self._saving: dict[Any, asyncio.Future] = {}
+        self._console: deque[dict[str, Any]] = deque(maxlen=KEEP_CONSOLE)
+        self._network: deque[dict[str, Any]] = deque(maxlen=KEEP_NETWORK)
         on = getattr(context, "on", None)
         if on is not None:
             on("dialog", self._on_dialog)
+            on("page", self._watch_page)
+            on("console", self._on_console)
+            on("weberror", self._on_weberror)
+            on("response", self._on_response)
+            on("requestfailed", self._on_request_failed)
+            for page in list(getattr(context, "pages", [])):
+                self._watch_page(page)
+
+    def _watch_page(self, page: Any) -> None:
+        on = getattr(page, "on", None)
+        if on is not None:
+            on("download", self._on_download)
+
+    # --- downloads --------------------------------------------------------
+
+    def _on_download(self, download: Any) -> None:
+        self._save(download)
+
+    def _save(self, download: Any) -> asyncio.Future:
+        """Keep a download in the profile's folder; Playwright deletes its own copy
+        when the browser closes. Every download is kept, the person's too."""
+        task = self._saving.get(download)
+        if task is None:
+            task = asyncio.ensure_future(self._save_download(download))
+            self._saving[download] = task
+            while len(self._saving) > KEEP_DOWNLOADS:
+                self._saving.pop(next(iter(self._saving)))
+        return task
+
+    async def _save_download(self, download: Any) -> dict[str, Any]:
+        entry: dict[str, Any] = {
+            "time": time.time(),
+            "name": _safe_name(download.suggested_filename or "download"),
+            "url": download.url,
+            "state": "in_progress",
+            "path": None,
+            "size": None,
+        }
+        self._downloads.append(entry)
+        if not self._downloads_dir:
+            entry["state"] = "not_saved"
+            return entry
+        path = None
+        try:
+            path = _reserve(self._downloads_dir, entry["name"])
+            await download.save_as(path)
+            entry.update(state="done", path=path, name=os.path.basename(path))
+            entry["size"] = os.path.getsize(path)
+        except Exception as e:
+            if path and os.path.exists(path) and os.path.getsize(path) == 0:
+                os.remove(path)
+            entry.update(state="failed", error=" ".join(str(e).split())[:200])
+        return entry
+
+    # --- console and network ----------------------------------------------
+
+    def _on_console(self, message: Any) -> None:
+        location = getattr(message, "location", None) or {}
+        self._console.append(
+            {
+                "time": time.time(),
+                "type": message.type,
+                "text": message.text[:2000],
+                "source": (location.get("url") or "")[:300],
+                "_page": getattr(message, "page", None),
+            },
+        )
+
+    def _on_weberror(self, web_error: Any) -> None:
+        error = web_error.error
+        self._console.append(
+            {
+                "time": time.time(),
+                "type": "pageerror",
+                "text": (getattr(error, "message", None) or str(error))[:2000],
+                "source": "",
+                "_page": getattr(web_error, "page", None),
+            },
+        )
+
+    @staticmethod
+    def _request_page(request: Any) -> Any:
+        try:
+            return request.frame.page
+        except Exception:
+            return None
+
+    def _on_response(self, response: Any) -> None:
+        request = response.request
+        self._network.append(
+            {
+                "time": time.time(),
+                "method": request.method,
+                "url": response.url[:500],
+                "status": response.status,
+                "type": request.resource_type,
+                "_page": self._request_page(request),
+            },
+        )
+
+    def _on_request_failed(self, request: Any) -> None:
+        self._network.append(
+            {
+                "time": time.time(),
+                "method": request.method,
+                "url": request.url[:500],
+                "status": None,
+                "type": request.resource_type,
+                "failure": request.failure,
+                "_page": self._request_page(request),
+            },
+        )
 
     async def _on_dialog(self, dialog: Any) -> None:
         # With a listener attached Playwright no longer dismisses dialogs itself.
@@ -189,22 +371,28 @@ class PageController:
         await page.reload()
         return await self._describe(page)
 
-    async def snapshot(self, max_chars: int = MAX_TEXT) -> dict[str, Any]:
-        """Accessibility tree of the page: roles, names and text, compact."""
+    async def snapshot(self, max_chars: int = MAX_TEXT, refs: bool = True) -> dict[str, Any]:
+        """Accessibility tree of the page: roles, names and text, compact.
+
+        With refs every element carries [ref=e12] (f1e3 inside an iframe), which
+        the other actions accept in place of a selector; iframes are included."""
         page = await self._page()
-        aria = await page.locator("body").aria_snapshot()
+        if refs:
+            aria = await page.aria_snapshot(mode="ai")
+        else:
+            aria = await page.locator("body").aria_snapshot()
         aria, truncated = _truncate(aria, max_chars)
         return {**await self._describe(page), "snapshot": aria, "truncated": truncated}
 
     async def text(self, selector: str = "body", max_chars: int = MAX_TEXT) -> dict[str, Any]:
         page = await self._page()
-        content = await page.locator(selector).first.inner_text()
+        content = await page.locator(_target(selector)).first.inner_text()
         content, truncated = _truncate(content, max_chars)
         return {"text": content, "truncated": truncated}
 
     async def click(self, selector: str, timeout: int = 10_000) -> dict[str, Any]:
         page = await self._page()
-        await page.locator(selector).first.click(timeout=timeout)
+        await page.locator(_target(selector)).first.click(timeout=timeout)
         return await self._describe(page)
 
     async def type(
@@ -217,7 +405,7 @@ class PageController:
         delay: float = 0,
     ) -> dict[str, Any]:
         page = await self._page()
-        field = page.locator(selector).first
+        field = page.locator(_target(selector)).first
         if clear and not delay:
             await field.fill(text, timeout=timeout)
         else:
@@ -231,7 +419,7 @@ class PageController:
     async def press(self, key: str, selector: str | None = None) -> dict[str, Any]:
         page = await self._page()
         if selector:
-            await page.locator(selector).first.press(key)
+            await page.locator(_target(selector)).first.press(key)
         else:
             await page.keyboard.press(key)
         return await self._describe(page)
@@ -250,7 +438,7 @@ class PageController:
 
     async def hover(self, selector: str, timeout: int = 10_000) -> dict[str, Any]:
         page = await self._page()
-        await page.locator(selector).first.hover(timeout=timeout)
+        await page.locator(_target(selector)).first.hover(timeout=timeout)
         return await self._describe(page)
 
     async def scroll(
@@ -263,7 +451,7 @@ class PageController:
         """Scroll an element into view, or turn the mouse wheel over the viewport centre."""
         page = await self._page()
         if selector:
-            await page.locator(selector).first.scroll_into_view_if_needed(timeout=timeout)
+            await page.locator(_target(selector)).first.scroll_into_view_if_needed(timeout=timeout)
         else:
             size = await page.evaluate("() => [innerWidth, innerHeight]")
             await page.mouse.move(size[0] / 2, size[1] / 2)
@@ -280,12 +468,14 @@ class PageController:
     ) -> dict[str, Any]:
         """Pick options of a <select> by value or visible label."""
         page = await self._page()
-        chosen = await page.locator(selector).first.select_option(values, timeout=timeout)
+        chosen = await page.locator(_target(selector)).first.select_option(values, timeout=timeout)
         return {**await self._describe(page), "selected": chosen}
 
     async def drag(self, source: str, target: str, timeout: int = 10_000) -> dict[str, Any]:
         page = await self._page()
-        await page.locator(source).first.drag_to(page.locator(target).first, timeout=timeout)
+        await page.locator(_target(source)).first.drag_to(
+            page.locator(_target(target)).first, timeout=timeout
+        )
         return await self._describe(page)
 
     async def upload(
@@ -297,7 +487,7 @@ class PageController:
         """Attach local files to a file input, or to the file picker a button opens."""
         files = _check_files(paths)
         page = await self._page()
-        target = page.locator(selector).first
+        target = page.locator(_target(selector)).first
         is_input = await target.evaluate(
             "e => e instanceof HTMLInputElement && e.type === 'file'",
             timeout=timeout,
@@ -328,10 +518,155 @@ class PageController:
             self._prompt_text = prompt_text
         return {"accept": self._dialog_accept, "recent": list(self._dialogs)}
 
-    async def wait_for(self, selector: str, timeout: int = 15_000) -> dict[str, Any]:
+    async def wait_for(
+        self,
+        selector: str | None = None,
+        state: str = "visible",
+        load_state: str | None = None,
+        timeout: int = 15_000,
+    ) -> dict[str, Any]:
+        """Wait for an element to reach a state, and/or for the page to reach a load state."""
+        if not selector and not load_state:
+            raise ControlError("Give a selector, a load_state or both")
         page = await self._page()
-        await page.locator(selector).first.wait_for(timeout=timeout)
+        if load_state:
+            await page.wait_for_load_state(load_state, timeout=timeout)
+        if selector:
+            await page.locator(_target(selector)).first.wait_for(state=state, timeout=timeout)
         return await self._describe(page)
+
+    async def download(
+        self,
+        url: str | None = None,
+        selector: str | None = None,
+        timeout: int = 60_000,
+        max_chars: int = 20_000,
+    ) -> dict[str, Any]:
+        """Save a file the way the browser gets it: click `selector` and catch the
+        download, or open `url` in a background tab (same proxy, cookies and TLS as
+        the profile). Returns the saved path and, for text files, the text."""
+        if bool(url) == bool(selector):
+            raise ControlError("Give either a url or a selector")
+        if selector:
+            page = await self._page()
+            async with page.expect_download(timeout=timeout) as info:
+                await page.locator(_target(selector)).first.click(timeout=timeout)
+            entry = await asyncio.wait_for(self._save(await info.value), timeout / 1000)
+            return self._download_result(entry, "", max_chars)
+        return await self._download_url(_check_url(url or ""), timeout, max_chars)
+
+    async def _download_url(self, url: str, timeout: int, max_chars: int) -> dict[str, Any]:
+        if not url.lower().startswith(("http://", "https://")):
+            raise ControlError("Only http and https URLs can be downloaded")
+        current = await self._page()
+        tab = await self._context.new_page()
+        started: asyncio.Future = asyncio.get_running_loop().create_future()
+        tab.on("download", lambda d: started.done() or started.set_result(d))
+        try:
+            response = None
+            try:
+                response = await tab.goto(url, timeout=timeout)
+            except Exception:
+                # A file sent as an attachment aborts the navigation.
+                await asyncio.wait([started], timeout=3)
+                if not started.done():
+                    raise
+            if started.done():
+                entry = await asyncio.wait_for(self._save(started.result()), timeout / 1000)
+                return self._download_result(entry, "", max_chars)
+            if response is None:
+                raise ControlError("The page gave no response")
+            content_type = response.headers.get("content-type", "")
+            body = await response.body()
+            if len(body) > MAX_DOWNLOAD_BYTES:
+                raise ControlError(f"Larger than {MAX_DOWNLOAD_BYTES // 1024 // 1024} MB")
+            if not self._downloads_dir:
+                raise ControlError("Downloads are not available in this browser")
+            path = _reserve(self._downloads_dir, _name_from(response.url, content_type))
+            with open(path, "wb") as f:
+                f.write(body)
+            entry = {
+                "time": time.time(),
+                "name": os.path.basename(path),
+                "url": response.url,
+                "state": "done",
+                "path": path,
+                "size": len(body),
+                "status": response.status,
+            }
+            self._downloads.append(entry)
+            return self._download_result(entry, content_type, max_chars)
+        finally:
+            await tab.close()
+            if self._current is None or self._current.is_closed():
+                self._current = current
+
+    def _download_result(
+        self, entry: dict[str, Any], content_type: str, max_chars: int
+    ) -> dict[str, Any]:
+        result = dict(entry)
+        if result.get("state") == "failed":
+            raise ControlError(f"Download failed: {result.get('error', '')}")
+        path = result.get("path")
+        if path and max_chars > 0 and _is_text(content_type, path):
+            result["text"], result["truncated"] = _read_text(path, max_chars)
+        return result
+
+    async def downloads(self, limit: int = 20, clear: bool = False) -> dict[str, Any]:
+        """Files this browser downloaded since it started, newest last."""
+        items = _public(self._downloads, limit)
+        if clear:
+            self._downloads.clear()
+        return {"folder": self._downloads_dir, "downloads": items}
+
+    def _for_tab(self, entries: Any, tab: str) -> list[dict[str, Any]]:
+        if tab == "all":
+            return list(entries)
+        current = self._current
+        return [e for e in entries if e.get("_page") is current]
+
+    async def console(
+        self,
+        errors_only: bool = False,
+        tab: str = "active",
+        limit: int = 100,
+        clear: bool = False,
+    ) -> dict[str, Any]:
+        """Console messages and uncaught page errors, newest last."""
+        if tab not in ("active", "all"):
+            raise ControlError("tab must be 'active' or 'all'")
+        await self._page()
+        entries = self._for_tab(self._console, tab)
+        if errors_only:
+            entries = [e for e in entries if e["type"] in ("error", "pageerror")]
+        if clear:
+            self._console.clear()
+        return {"messages": _public(entries, limit)}
+
+    async def network(
+        self,
+        match: str | None = None,
+        failed_only: bool = False,
+        include_assets: bool = False,
+        tab: str = "active",
+        limit: int = 100,
+        clear: bool = False,
+    ) -> dict[str, Any]:
+        """Requests the pages made (method, URL, status, type), newest last.
+        Images, fonts, styles and media are left out unless include_assets."""
+        if tab not in ("active", "all"):
+            raise ControlError("tab must be 'active' or 'all'")
+        await self._page()
+        entries = self._for_tab(self._network, tab)
+        if not include_assets:
+            entries = [e for e in entries if e["type"] not in ASSET_TYPES]
+        if failed_only:
+            entries = [e for e in entries if e["status"] is None or e["status"] >= 400]
+        if match:
+            entries = [e for e in entries if match in e["url"]]
+        if clear:
+            self._network.clear()
+        return {"requests": _public(entries, limit)}
 
     async def screenshot(self, full_page: bool = False) -> dict[str, Any]:
         page = await self._page()
@@ -410,6 +745,10 @@ class PageController:
         "pause",
         "dialogs",
         "wait_for",
+        "download",
+        "downloads",
+        "console",
+        "network",
         "screenshot",
         "evaluate",
         "tabs",
@@ -468,13 +807,16 @@ def build_app(
 
 
 async def serve(
-    context: Any, on_shutdown: Callable[[], None] | None = None
+    context: Any,
+    on_shutdown: Callable[[], None] | None = None,
+    downloads_dir: str | None = None,
 ) -> tuple[web.AppRunner, int, str]:
     """Start the control server for a context. Returns (runner, port, token).
 
-    `on_shutdown` is called on an authorized `POST /shutdown`."""
+    `on_shutdown` is called on an authorized `POST /shutdown`; downloads are kept
+    in `downloads_dir`."""
     token = secrets.token_urlsafe(24)
-    app = build_app(PageController(context), token, on_shutdown)
+    app = build_app(PageController(context, downloads_dir), token, on_shutdown)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0)

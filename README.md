@@ -196,15 +196,19 @@ The AI agents page shows ready configs for Cursor, VS Code and Claude Desktop.
 | `export_cookies`, `import_cookies`, `get_fingerprint`, `reset_fingerprint` | cookies and fingerprint of a stopped profile |
 | `check_proxy`, `check_profile_ip` | proxy check and geo mismatches |
 | `browser_navigate`, `browser_back`, `browser_forward`, `browser_reload` | navigation |
-| `browser_snapshot`, `browser_get_text`, `browser_screenshot` | reading the page |
+| `browser_snapshot`, `browser_get_text`, `browser_screenshot` | reading the page; the snapshot marks elements with refs (`e12`, `f1e3` inside an iframe) that every tool takes as `selector` |
 | `browser_click`, `browser_click_at`, `browser_hover`, `browser_drag` | mouse |
 | `browser_type` (`delay_ms`), `browser_keyboard_type`, `browser_press` | keyboard |
 | `browser_scroll`, `browser_select`, `browser_wait_for`, `browser_pause` | scrolling, selects, waiting |
 | `browser_upload` | files into `<input type=file>` or a file chooser |
+| `browser_download`, `browser_downloads` | save a file through the browser (a link to click or a URL) and get its path and text; the list of downloads |
+| `browser_console`, `browser_network` | console messages, page errors and requests of the tab, for debugging (the Chrome engine shows only the browser's own console messages) |
 | `browser_dialogs` | alert/confirm/prompt: recent dialogs and how to answer the next ones |
 | `browser_evaluate`, `browser_tabs`, `browser_tab_new`, `browser_tab_select`, `browser_tab_close` | JS and tabs |
 
 `browser_upload` takes only media files (`CLOUTFOX_UPLOAD_EXTENSIONS`: images, video, audio) from `CLOUTFOX_UPLOAD_DIRS` (`~/Pictures` and `~/Videos` by default) and refuses hidden paths and files that look like keys (`.kdbx`, `.pem`, `.key`, `id_*` and so on): an agent reads other people's pages, and a page may ask it to "upload" an SSH key or documents. Add your own media folder in `.env`: `CLOUTFOX_UPLOAD_DIRS=~/Pictures:~/Videos:~/work/posts`.
+
+Every download, an agent's or your own click, is kept in `~/Downloads/CloutFox/<profile>` (`CLOUTFOX_DOWNLOAD_DIR`). `browser_download` with a `url` opens it in a background tab of the same browser, so the request carries the profile's proxy, cookies and TLS fingerprint.
 
 Every agent action on a page is written to the profile's agent log (⋮ → "Agent log", `GET /browser/{name}/activity`). The log keeps selectors, keys and coordinates. Typed text, dialog answers and scripts are stored only as their length, and URLs lose everything after `?`. When an agent calls `request_human`, the panel is covered by a card with its request and the buttons "Show window", "Done" and "Can't do it". The CloutFox window comes to the front and stays on top until you answer, and a short chime plays. With `CLOUTFOX_HEADLESS=true` there is no browser window, and the answer tells the agent so.
 
@@ -220,6 +224,7 @@ All optional; the template is `.env.example`.
 | `CLOUTFOX_HOME` | `~/.local/share/cloutfox`, on Windows `%LOCALAPPDATA%\CloutFox` | data folder (can be set in `.env`) |
 | `CLOUTFOX_UPLOAD_DIRS` | `~/Pictures:~/Videos` | where `browser_upload` may take files from |
 | `CLOUTFOX_UPLOAD_EXTENSIONS` | images, video, audio | which file types may be uploaded |
+| `CLOUTFOX_DOWNLOAD_DIR` | `~/Downloads/CloutFox` | where downloads are kept, one folder per profile |
 | `CLOUTFOX_HEADLESS` | `false` | `true`: browsers without windows |
 | `CLOUTFOX_RESTORE_TABS` | `true` | reopen the tabs of the previous launch |
 | `CLOUTFOX_API_TOKEN` | empty | token for the API and MCP (24+ characters); without it any program on this computer can use the API |

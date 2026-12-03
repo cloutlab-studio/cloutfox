@@ -230,6 +230,7 @@ export interface Api {
   panel_ready(panel?: Record<string, string | number>): Promise<Result>;
   diagnostics_export(panel?: Record<string, string | number>): Promise<Result>;
   open_data_folder(): Promise<Result>;
+  open_downloads(name: string): Promise<Result>;
   update_check(): Promise<Result<UpdateInfo & { message?: string }>>;
   update_install(): Promise<Result<{ kind?: string }>>;
   update_dismiss(version?: string): Promise<Result>;

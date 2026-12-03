@@ -153,6 +153,10 @@ export function encryption(name: string): void {
   void open(Encryption, { name }).then(() => refresh());
 }
 
+export async function openDownloads(name: string): Promise<void> {
+  report(await py().open_downloads(name));
+}
+
 export async function rotate(name: string): Promise<void> {
   toast(t("rotating_ip", { name }));
   report(await py().rotate(name));
@@ -175,6 +179,7 @@ export function menu(name: string, id: string): void {
     warmup: () => warmup([name]),
     clone: () => clone(name),
     activity: () => activity(name),
+    downloads: () => void openDownloads(name),
     encryption: () => encryption(name),
     wireguard: () => void wireguard(name),
     rotate_ip: () => void rotate(name),

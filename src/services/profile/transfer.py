@@ -1,16 +1,21 @@
 import json
 import os
 import pathlib
+import shutil
 import zipfile
 from datetime import datetime
 
 from ...core.config import FINGERPRINT_FILE
 from ...core.logging import get_logger
 from ...models.profile import Profile
+from ...utils.archive import ArchiveTooLarge, check_size
 from ...utils.fs import make_private
 from ...utils.validation import validate_profile_name
 from ..browser.fingerprint import CHROME_PERSONA_FILE
 from .codec import profile_from_dict
+
+MAX_IMPORT_BYTES = 32 * 1024**3
+MAX_IMPORT_FILES = 200_000
 
 logger = get_logger("profile.transfer")
 
@@ -94,6 +99,16 @@ def import_from_zip(
             profile.last_launch = None
 
             data_files = [f for f in zipf.namelist() if f.startswith("data/")]
+            try:
+                check_size(
+                    zipf,
+                    data_dir,
+                    MAX_IMPORT_BYTES,
+                    MAX_IMPORT_FILES,
+                    [i for i in zipf.infolist() if i.filename.startswith("data/")],
+                )
+            except ArchiveTooLarge as e:
+                return False, f"Archive is too large: {e}"
             if data_files:
                 profile_data_dir = os.path.join(data_dir, name)
                 root = pathlib.Path(profile_data_dir).resolve()
@@ -116,7 +131,7 @@ def import_from_zip(
                         parents=True,
                     )
                     with zipf.open(file) as src, open(target_path, "wb") as dst:
-                        dst.write(src.read())
+                        shutil.copyfileobj(src, dst, 1024 * 1024)
 
             logger.info("Imported profile from zip: %s", name)
             return True, profile

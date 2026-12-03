@@ -117,3 +117,37 @@ def test_qt_app_outlives_the_call(monkeypatch):
     app = QApplication.instance()
     assert app is not None
     assert app.desktopFileName() == window.APP_ID
+
+
+def test_panel_url_allows_only_the_panel_server():
+    assert window.panel_url("http://127.0.0.1:41234/index.html")
+    assert window.panel_url("about:blank")
+    for url in (
+        "https://127.0.0.1:41234/index.html",
+        "http://127.0.0.1.example.com/",
+        "http://203.0.113.9/",
+        "file:///etc/passwd",
+        "data:text/html,<b>x</b>",
+        "javascript:alert(1)",
+        "http://[::1",
+    ):
+        assert not window.panel_url(url), url
+
+
+def test_navigation_guard_refuses_foreign_pages_before_they_load(monkeypatch):
+    import pytest
+
+    pytest.importorskip("qtpy.QtWebEngineWidgets")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    window._qt_app()
+    from qtpy.QtCore import QUrl
+    from webview.platforms import qt
+
+    page = qt.BrowserView.WebPage
+    monkeypatch.setattr(page, "acceptNavigationRequest", page.acceptNavigationRequest)
+    monkeypatch.setattr(page, "_cloutfox_guarded", False, raising=False)
+    window._guard_navigation()
+    accept = page.acceptNavigationRequest
+    assert accept(None, QUrl("http://127.0.0.1:5000/index.html"), 0, True)
+    assert not accept(None, QUrl("http://203.0.113.9/x"), 0, True)
+    assert not accept(None, QUrl("https://example.com/"), 0, False)

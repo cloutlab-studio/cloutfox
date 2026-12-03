@@ -9,6 +9,7 @@ import pathlib
 import sys
 import time
 from collections.abc import Callable
+from urllib.parse import urlsplit
 
 from ..core.container import Container
 from ..core.logging import get_logger
@@ -232,6 +233,42 @@ def _before_show(bridge, sender: _PageSender) -> list[Callable]:
     return [allow_sound, reload_on_crash, watch_panel, attach]
 
 
+def panel_url(url: str) -> bool:
+    """Only the panel's own server may fill the window: it holds the bridge."""
+    if url == "about:blank":
+        return True
+    try:
+        parts = urlsplit(url)
+        return parts.scheme == "http" and parts.hostname == "127.0.0.1"
+    except ValueError:
+        return False
+
+
+def _guard_navigation() -> None:
+    """Refuse a navigation away from the panel before it starts.
+
+    The `loaded` handler alone brings the window back only after a foreign page
+    has loaded and run its scripts next to the bridge. pywebview's page class
+    does not reimplement acceptNavigationRequest, so the guard is set on the
+    class before the window creates its page."""
+    from webview.platforms import qt
+
+    page = qt.BrowserView.WebPage
+    if getattr(page, "_cloutfox_guarded", False):
+        return
+
+    def accept_navigation(self, url, nav_type, is_main_frame) -> bool:
+        target = url.toString()
+        if panel_url(target):
+            return True
+        parts = urlsplit(target)
+        logger.warning("Blocked the panel from opening %s://%s", parts.scheme, parts.hostname)
+        return False
+
+    page.acceptNavigationRequest = accept_navigation
+    page._cloutfox_guarded = True
+
+
 def claim_instance() -> instance_mod.Instance | None:
     """The Qt application first, then the single-instance channel; None: already running."""
     _expose_gc()
@@ -302,4 +339,5 @@ class Window:
 
         window.events.loaded += stay_home
         window.events.closed += pump.stop
+        _guard_navigation()
         webview.start(gui="qt", http_server=True, icon=str(ICON), private_mode=True)

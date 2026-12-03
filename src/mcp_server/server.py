@@ -32,12 +32,16 @@ Typical flow:
 1. list_profiles, or create_profile(name, os_type, proxy).
 2. launch_profile(name) and wait for it to report started.
 3. browser_navigate(profile, url), then browser_snapshot(profile) to read the page.
-4. Act with browser_click / browser_type / browser_press using Playwright selectors
-   taken from the snapshot, e.g. role=button[name="Log in"], text=Sign up,
-   or CSS such as input[name="email"]. browser_scroll, browser_hover,
-   browser_select, browser_drag and browser_upload cover the rest;
-   browser_keyboard_type types into the focused element (rich editors).
+4. Act with browser_click / browser_type / browser_press using the refs from the
+   snapshot (selector="e12"; "f1e3" is inside an iframe) or Playwright selectors
+   such as role=button[name="Log in"], text=Sign up, input[name="email"].
+   browser_scroll, browser_hover, browser_select, browser_drag and browser_upload
+   cover the rest; browser_keyboard_type types into the focused element.
 5. browser_screenshot to check visually; stop_profile when done.
+
+browser_download saves a file through the browser itself (a link to click or a
+URL) and returns its path and, for logs and JSON, its text. browser_console and
+browser_network show what the page logged and requested, for debugging.
 
 Pace actions on real accounts like a person: type with delay_ms, use
 browser_pause between steps, avoid bursts.
@@ -68,6 +72,7 @@ def _request(
     body: dict[str, Any] | None = None,
     query: dict[str, Any] | None = None,
     raw: bool = False,
+    timeout: float = TIMEOUT,
 ) -> Any:
     url = BASE_URL + path
     if query:
@@ -78,7 +83,7 @@ def _request(
     data = json.dumps(body).encode() if body is not None else None
     request = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             payload = response.read()
     except urllib.error.HTTPError as e:
         raise CloutFoxError(f"CloutFox API {e.code}: {_error_detail(e.read())}") from e
@@ -460,9 +465,16 @@ async def browser_reload(profile: str) -> dict:
 
 
 @mcp.tool(annotations=_PAGE_READ)
-async def browser_snapshot(profile: str, max_chars: int = 40_000) -> dict:
-    """Accessibility snapshot of the active tab (roles, names, text). Use it to pick selectors."""
-    return await _arequest("GET", _page(profile, "snapshot"), query={"max_chars": max_chars})
+async def browser_snapshot(profile: str, max_chars: int = 40_000, refs: bool = True) -> dict:
+    """Accessibility snapshot of the active tab (roles, names, text), iframes included.
+    Each element carries [ref=e12] (f1e3 inside an iframe); pass that ref as `selector`
+    to browser_click, browser_type, browser_hover and the rest. Refs change when the
+    page does: take a new snapshot after navigation."""
+    return await _arequest(
+        "GET",
+        _page(profile, "snapshot"),
+        query={"max_chars": max_chars, "refs": str(refs).lower()},
+    )
 
 
 @mcp.tool(annotations=_PAGE_READ)
@@ -477,7 +489,8 @@ async def browser_get_text(profile: str, selector: str = "body", max_chars: int 
 
 @mcp.tool(annotations=_PAGE_ACT)
 async def browser_click(profile: str, selector: str, timeout_ms: int = 10_000) -> dict:
-    """Click the first element matching a Playwright selector (CSS, text=..., role=...[name=...])."""
+    """Click an element: a ref from browser_snapshot (e12) or a Playwright selector
+    (CSS, text=..., role=button[name=...]); the first match is clicked."""
     return await _arequest(
         "POST",
         _page(profile, "click"),
@@ -591,13 +604,95 @@ async def browser_click_at(profile: str, x: float, y: float) -> dict:
 
 
 @mcp.tool(annotations=_PAGE_READ)
-async def browser_wait_for(profile: str, selector: str, timeout_ms: int = 15_000) -> dict:
-    """Wait until an element matching the selector appears."""
+async def browser_wait_for(
+    profile: str,
+    selector: str | None = None,
+    state: Literal["attached", "detached", "visible", "hidden"] = "visible",
+    load_state: Literal["load", "domcontentloaded", "networkidle"] | None = None,
+    timeout_ms: int = 15_000,
+) -> dict:
+    """Wait until an element (selector or ref) reaches `state`, e.g. hidden for a spinner,
+    and/or until the page reaches `load_state` (networkidle: no requests for 500 ms)."""
     return await _arequest(
         "POST",
         _page(profile, "wait"),
-        {"selector": selector, "timeout": timeout_ms},
+        {"selector": selector, "state": state, "load_state": load_state, "timeout": timeout_ms},
     )
+
+
+@mcp.tool(annotations=_PAGE_ACT)
+async def browser_download(
+    profile: str,
+    url: str | None = None,
+    selector: str | None = None,
+    max_chars: int = 20_000,
+    timeout_ms: int = 60_000,
+) -> dict:
+    """Save a file through the profile's browser (its proxy, cookies and TLS): click
+    `selector` and catch the download, or open `url` in a background tab. Returns the
+    saved path (CLOUTFOX_DOWNLOAD_DIR/<profile>, default ~/Downloads/CloutFox), size,
+    and for text files (logs, JSON, CSV) up to max_chars of the text."""
+    return await _arequest(
+        "POST",
+        _page(profile, "download"),
+        {"url": url, "selector": selector, "max_chars": max_chars, "timeout": timeout_ms},
+        timeout=timeout_ms / 1000 + 40,
+    )
+
+
+@mcp.tool(annotations=_PAGE_READ)
+async def browser_downloads(profile: str, limit: int = 20) -> dict:
+    """Files the browser downloaded since it started (the person's clicks too), with paths."""
+    return await _arequest("GET", _page(profile, "downloads"), query={"limit": limit})
+
+
+@mcp.tool(annotations=_PAGE_READ)
+async def browser_console(
+    profile: str,
+    errors_only: bool = False,
+    all_tabs: bool = False,
+    limit: int = 100,
+    clear: bool = False,
+) -> dict:
+    """Console messages and uncaught JS errors (type pageerror) of the active tab, newest
+    last. clear=True empties the buffer, so the next call shows only new messages.
+    The Chrome engine hides page console calls from DevTools, so there only the
+    browser's own messages (failed loads) appear."""
+    return await _arequest(
+        "GET",
+        _page(profile, "console"),
+        query={
+            "errors_only": str(errors_only).lower(),
+            "tab": "all" if all_tabs else "active",
+            "limit": limit,
+            "clear": str(clear).lower(),
+        },
+    )
+
+
+@mcp.tool(annotations=_PAGE_READ)
+async def browser_network(
+    profile: str,
+    match: str | None = None,
+    failed_only: bool = False,
+    include_assets: bool = False,
+    all_tabs: bool = False,
+    limit: int = 100,
+    clear: bool = False,
+) -> dict:
+    """Requests of the active tab, newest last: method, URL, status (None: failed, with
+    `failure`), resource type. `match` keeps URLs containing that text; images, fonts,
+    styles and media are left out unless include_assets. No headers or bodies."""
+    query: dict = {
+        "failed_only": str(failed_only).lower(),
+        "include_assets": str(include_assets).lower(),
+        "tab": "all" if all_tabs else "active",
+        "limit": limit,
+        "clear": str(clear).lower(),
+    }
+    if match:
+        query["match"] = match
+    return await _arequest("GET", _page(profile, "network"), query=query)
 
 
 @mcp.tool(annotations=_PAGE_READ)
