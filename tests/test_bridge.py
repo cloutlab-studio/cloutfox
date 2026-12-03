@@ -239,10 +239,10 @@ def test_mcp_where_is_translated(bridge, monkeypatch):
 
 
 def test_open_downloads_opens_the_profile_folder(bridge, monkeypatch, tmp_path):
-    from src.services.browser import control
+    from src.services.browser.control import files
     from src.ui import bridge as bridge_mod
 
-    monkeypatch.setattr(control, "DOWNLOAD_DIR", str(tmp_path / "dl"))
+    monkeypatch.setattr(files, "DOWNLOAD_DIR", str(tmp_path / "dl"))
     opened = []
     monkeypatch.setattr(bridge_mod.Bridge, "_open_folder", lambda self, f: opened.append(f) or {})
     assert bridge.open_downloads("shop-01") == {}

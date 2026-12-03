@@ -21,6 +21,7 @@
     { id: "warmup", label: t("menu_warmup"), icon: "flame", disabled: busy },
     { id: "clone", label: t("menu_clone"), icon: "copy" },
     { id: "move", label: t("folder_move"), icon: "folder", disabled: row.temporary },
+    { id: "fpcheck", label: t("menu_fpcheck"), icon: "fingerprint", disabled: !row.running },
     { id: "activity", label: t("menu_activity"), icon: "bot" },
     { id: "downloads", label: t("menu_downloads"), icon: "import", disabled: row.temporary },
     { id: "encryption", label: t("menu_encryption"), icon: "lock", disabled: busy || row.temporary },
@@ -105,7 +106,7 @@
 
   <div class="cell actions">
     <LaunchButton {row} onclick={() => act.launchOrStop(row.name)} />
-    <IconButton size={32} icon="cookie" title={t("tooltip_cookies")} disabled={busy} onclick={() => act.cookies(row.name)} />
+    <IconButton size={32} icon="cookie" title={t("tooltip_cookies")} disabled={row.loading} onclick={() => act.cookies(row.name)} />
     <IconButton size={32} icon="edit" title={t("tooltip_edit")} onclick={() => act.edit(row.name)} />
     <IconButton size={32} icon="trash" title={t("tooltip_delete")} danger disabled={busy} onclick={() => act.remove([row.name])} />
     <Menu {items} title={t("tooltip_more")} onpick={(id) => act.menu(row.name, id)} />

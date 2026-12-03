@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -76,3 +76,23 @@ class BroadcastRequest(BaseModel):
 
 class BroadcastResponse(BaseModel):
     results: dict[str, dict]
+
+
+class FingerprintFinding(BaseModel):
+    check: str = Field(
+        description="webdriver, user_agent, platform, engine, fonts, webgl, "
+        "screen, cores, timezone, language or exit_ip"
+    )
+    title: str
+    status: Literal["ok", "warn", "fail"]
+    detail: str = ""
+
+
+class FingerprintCheckResponse(BaseModel):
+    status: Literal["ok", "warn", "fail"] = Field(
+        description="fail: the browser contradicts the profile; warn: a site may notice"
+    )
+    items: list[FingerprintFinding]
+    probe: dict[str, Any] = Field(
+        default_factory=dict, description="What the browser presented, as read"
+    )

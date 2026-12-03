@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from ...core.config import HEADLESS, LAUNCH_WAIT_TIMEOUT
 from ...core.logging import get_logger
 from ...models.profile import ENGINES
+from ...services.browser import probe
 from ...services.browser.control import PageController
 from ...services.browser.launcher import BrowserControlError, ProfileBusyError
 from ...services.security.profile_data import ProfileLocked
@@ -31,6 +32,7 @@ from ..schemas.browser import (
     BroadcastRequest,
     BroadcastResponse,
     BrowserStatusResponse,
+    FingerprintCheckResponse,
     HumanRequestBody,
     HumanRequestResponse,
     LaunchResponse,
@@ -215,6 +217,26 @@ def warm_up(
     result = _launch(profile, response, wait, bl, bus, extra=options(urls))
     result.message += f" (warm-up: {len(urls)} sites)"
     return result
+
+
+@router.get(
+    "/{name}/fingerprint-check",
+    response_model=FingerprintCheckResponse,
+    responses={404: {"model": ErrorResponse}, 409: {"model": ErrorResponse}},
+)
+def fingerprint_check(
+    name: str,
+    geo: bool = Query(True, description="Also check the exit IP (Cloudflare, ipinfo, ip-api)"),
+    pm: IProfileManager = Depends(get_profile_manager),
+    bl: IBrowserLauncher = Depends(get_browser_launcher),
+) -> FingerprintCheckResponse:
+    """Read what the running browser presents (in a background about:blank tab no site
+    sees) and check it against the profile's OS and engine and its exit IP."""
+    profile = require_profile(name, pm)
+    try:
+        return FingerprintCheckResponse(**probe.run(bl, profile, with_geo=geo))
+    except BrowserControlError as e:
+        raise HTTPException(status_code=e.status, detail=str(e)) from e
 
 
 @router.get(

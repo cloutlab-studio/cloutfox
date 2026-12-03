@@ -33,7 +33,7 @@ Open source (MIT), runs on the user's own computer, no account and no per-profil
 - Profile fields: name, engine (`camoufox` | `chrome`, fixed after creation), OS (`windows` | `macos` | `linux`), proxy (`[scheme://][user:pass@]host:port` or `host:port:user:pass`), optional pinned timezone (IANA) and locale.
 - Cookie and fingerprint operations require the profile's browser to be stopped.
 - The panel runs offline inside the app: no external scripts, fonts or requests (strict CSP).
-- All UI strings live in `src/core/strings.py` (desktop) in both `ru` and `en`.
+- All UI strings live in `src/core/strings/` (desktop): `en.py` and `ru.py`.
 
 ## Brand Commitments
 

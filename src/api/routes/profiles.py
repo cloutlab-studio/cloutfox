@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import os
 import pathlib
 from typing import TYPE_CHECKING
@@ -11,8 +13,8 @@ from ...core.config import DATA_DIR
 from ...core.logging import get_logger
 from ...models.profile import ENGINES, META_FIELDS, STATUSES
 from ...services.browser import chrome_prefetch, cookies, extensions, fingerprint, wireguard
-from ...services.browser.launcher import ProfileBusyError
-from ...services.profile import bulk
+from ...services.browser.launcher import BrowserControlError, ProfileBusyError
+from ...services.profile import bulk, importer
 from ...services.proxy.geo_check import check_geo
 from ...services.proxy.rotate import rotate_ip
 from ...services.security.profile_data import ProfileLocked
@@ -40,6 +42,8 @@ from ..schemas.profiles import (
     ExportRequest,
     ExportResponse,
     FingerprintResponse,
+    ImportFileRequest,
+    ImportFileResponse,
     ImportListRequest,
     ImportRequest,
     ImportResponse,
@@ -219,6 +223,46 @@ def import_profile_list(
         chrome_prefetch.start()
     bus.emit()
     return BulkCreateResponse(created=created, skipped=skipped)
+
+
+@router.post(
+    "/import-file",
+    response_model=ImportFileResponse,
+    responses={400: {"model": ErrorResponse}},
+)
+def import_profile_file(
+    body: ImportFileRequest,
+    pm: IProfileManager = Depends(get_profile_manager),
+    bl: IBrowserLauncher = Depends(get_browser_launcher),
+    bus: EventBus = Depends(get_event_bus),
+) -> ImportFileResponse:
+    """Create profiles from another anti-detect browser's export (AdsPower, Dolphin Anty,
+    GoLogin, Multilogin...). Cookies in the file go into the new profiles in the background."""
+    _require_os(body.os_type)
+    _require_engine(body.engine)
+    try:
+        data = base64.b64decode(body.content_base64, validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise HTTPException(status_code=400, detail="content_base64 is not valid base64") from e
+    try:
+        found = importer.load(body.filename, data)
+    except importer.ProfileImportError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    report = {
+        "columns": found.used,
+        "ignored": found.ignored,
+        "problems": found.problems,
+    }
+    if body.dry_run:
+        return ImportFileResponse(planned=[r["name"] for r in found.rows], **report)
+    created, skipped = importer.create(pm, found.rows, body.os_type, body.engine)
+    pending = sum(1 for r in found.rows if r["cookies"] and r["name"] in set(created))
+    importer.import_cookies_later(pm, bl, found.rows, created, logger.info)
+    logger.info("API imported %d profiles from %s", len(created), body.filename)
+    if created and body.engine == "chrome":
+        chrome_prefetch.start()
+    bus.emit()
+    return ImportFileResponse(created=created, skipped=skipped, cookies_pending=pending, **report)
 
 
 @router.post(
@@ -497,6 +541,13 @@ def _require_stopped(name: str, bl: IBrowserLauncher, action: str) -> None:
 _BUSY_DETAIL = "Profile is running or busy with another operation"
 
 
+def _live(bl: IBrowserLauncher, name: str, action: str, params: dict) -> dict:
+    try:
+        return bl.control(name, action, params)
+    except BrowserControlError as e:
+        raise HTTPException(status_code=e.status, detail=str(e)) from e
+
+
 def _locked() -> HTTPException:
     return HTTPException(
         status_code=423, detail="Profile is encrypted with a password: enter it in the CloutFox app"
@@ -516,16 +567,22 @@ def _locked() -> HTTPException:
 def export_cookies(
     name: str,
     format: str = Query("json", pattern="^(json|netscape)$"),
+    domain: str | None = Query(None, max_length=253),
     pm: IProfileManager = Depends(get_profile_manager),
     bl: IBrowserLauncher = Depends(get_browser_launcher),
 ) -> PlainTextResponse:
-    """Export cookies as Cookie-Editor JSON or Netscape cookies.txt."""
+    """Export cookies as Cookie-Editor JSON or Netscape cookies.txt; a running profile's
+    come from its browser, `domain` keeps one site's (and its subdomains')."""
     profile = require_profile(name, pm)
-    _require_stopped(name, bl, "exporting cookies")
+    if bl.is_running(name):
+        found = _live(bl, name, "cookies", {})["cookies"]
+        text, count = cookies.format_cookies(found, format, domain)
+        media = "application/json" if format == "json" else "text/plain"
+        return PlainTextResponse(text, media_type=media, headers={"X-Cookie-Count": str(count)})
     try:
         with bl.exclusive(name) as path:
             text, count = cookies.export_cookies(
-                name, profile.os_type, format, profile.engine, profile_dir=path
+                name, profile.os_type, format, profile.engine, profile_dir=path, domain=domain
             )
     except ProfileBusyError as e:
         raise HTTPException(status_code=409, detail=_BUSY_DETAIL) from e
@@ -548,9 +605,18 @@ def import_cookies(
     pm: IProfileManager = Depends(get_profile_manager),
     bl: IBrowserLauncher = Depends(get_browser_launcher),
 ) -> CookieImportResponse:
-    """Import cookies from JSON or Netscape text into a stopped profile."""
+    """Import cookies from JSON or Netscape text; a running profile gets them in its browser."""
     profile = require_profile(name, pm)
-    _require_stopped(name, bl, "importing cookies")
+    if bl.is_running(name):
+        try:
+            parsed = cookies.parse_cookies(body.content)
+        except cookies.CookieError as e:
+            return CookieImportResponse(success=False, error=str(e))
+        if not parsed:
+            return CookieImportResponse(success=False, error="No valid cookies found in the input")
+        count = _live(bl, name, "add_cookies", {"cookies": parsed})["imported"]
+        logger.info("API imported %d cookies into running %s", count, name)
+        return CookieImportResponse(success=True, imported=count)
     try:
         with bl.exclusive(name) as path:
             count = cookies.import_cookies(

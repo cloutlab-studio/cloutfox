@@ -1,4 +1,4 @@
-// The Python side (src/ui/bridge.py), reached through pywebview's js_api.
+// The Python side (src/ui/bridge/), reached through pywebview's js_api.
 
 export type Engine = "camoufox" | "chrome";
 export type Os = "windows" | "macos" | "linux";
@@ -28,6 +28,24 @@ export interface Row {
   encrypted: boolean;
   sealed: boolean;
   locked: boolean;
+}
+
+export interface ImportPreview {
+  file: string;
+  total: number;
+  count: number;
+  cookies: number;
+  used: { field: string; column: string }[];
+  ignored: string[];
+  problems: string[];
+  sample: { name: string; proxy: string; folder: string; tags: string; cookies: boolean }[];
+}
+
+export type CheckStatus = "ok" | "warn" | "fail";
+
+export interface FingerprintCheck {
+  status: CheckStatus;
+  items: { check: string; title: string; status: CheckStatus; detail: string }[];
 }
 
 export interface HelpRequest {
@@ -188,6 +206,7 @@ export interface Api {
   folder_delete(path: string): Promise<Result<{ moved?: number }>>;
   profiles_move(names: string[], folder: string): Promise<Result<{ moved?: number }>>;
   bulk_create(form: Record<string, unknown>): Promise<Result<{ created?: number }>>;
+  import_file_pick(): Promise<Result<ImportPreview>>;
   bulk_edit(names: string[], form: Record<string, unknown>): Promise<Result>;
   import_profiles(): Promise<{ picked: number; imported: number }>;
   export_profiles(names: string[], includeData: boolean): Promise<Result<{ exported?: number; folder?: string }>>;
@@ -205,6 +224,8 @@ export interface Api {
   cookies_export(name: string, fmt: "json" | "netscape"): Promise<Result>;
   cookies_import(name: string): Promise<Result>;
   fingerprint_reset(name: string): Promise<Result>;
+  fingerprint_check(name: string): Promise<Result<FingerprintCheck>>;
+  fingerprint_test_page(name: string, page: string): Promise<Result>;
   wireguard_load(): Promise<Result<{ text?: string }>>;
   wireguard_check(name: string, text: string): Promise<Result<Partial<GeoReport>>>;
   wireguard_save(name: string, text: string | null): Promise<Result>;

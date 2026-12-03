@@ -106,6 +106,20 @@ def test_crash_reload_starts_over_after_a_quiet_spell(monkeypatch):
     assert reloads[-1] == 2000 and len(reloads) == 6
 
 
+def test_offscreen_runs_use_the_software_backend(monkeypatch):
+    import pytest
+
+    pytest.importorskip("qtpy.QtWidgets")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.delenv("QT_QUICK_BACKEND", raising=False)
+    window._qt_app()
+    assert window.os.environ["QT_QUICK_BACKEND"] == "software"
+
+
+def test_window_asks_qtpy_for_pyside6():
+    assert window.os.environ.get("QT_API") == "pyside6"
+
+
 def test_qt_app_outlives_the_call(monkeypatch):
     import pytest
 

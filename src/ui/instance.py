@@ -24,6 +24,8 @@ from ..core.logging import get_logger
 
 logger = get_logger("ui.instance")
 
+os.environ.setdefault("QT_API", "pyside6")
+
 SHOW = b"show\n"
 CONNECT_MS = 1000
 

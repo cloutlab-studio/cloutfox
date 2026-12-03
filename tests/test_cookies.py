@@ -5,6 +5,9 @@ import pytest
 
 from src.services.browser import cookies
 
+# Within the 400 days browsers keep a cookie, so parsing leaves it as it is.
+SOON = int(time.time()) + 30 * 86400
+
 
 def _ext_cookie(**overrides):
     base = {
@@ -16,7 +19,7 @@ def _ext_cookie(**overrides):
         "sameSite": "lax",
         "secure": True,
         "session": False,
-        "expirationDate": 2_000_000_000,
+        "expirationDate": SOON,
         "value": "abc",
     }
     base.update(overrides)
@@ -33,7 +36,7 @@ def test_parse_extension_json():
         "httpOnly": True,
         "secure": True,
         "sameSite": "Lax",
-        "expires": 2_000_000_000.0,
+        "expires": float(SOON),
     }
 
 
@@ -64,14 +67,14 @@ def test_parse_playwright_layout():
         "value": "1",
         "domain": ".x.com",
         "path": "/",
-        "expires": 2_000_000_000,
+        "expires": SOON,
         "httpOnly": False,
         "secure": False,
         "sameSite": "Strict",
     }
     [c] = cookies.parse_cookies(json.dumps({"cookies": [pw]}))
     assert c["sameSite"] == "Strict"
-    assert c["expires"] == 2_000_000_000.0
+    assert c["expires"] == float(SOON)
 
 
 def test_parse_skips_entries_without_name_or_domain():
@@ -87,14 +90,14 @@ def test_parse_invalid_json_raises():
 def test_parse_netscape_with_http_only_and_session():
     text = (
         "# Netscape HTTP Cookie File\n"
-        "#HttpOnly_.shop.vn\tTRUE\t/\tTRUE\t2000000000\ttoken\tt0k\n"
+        f"#HttpOnly_.shop.vn\tTRUE\t/\tTRUE\t{SOON}\ttoken\tt0k\n"
         ".shop.vn\tTRUE\t/\tFALSE\t0\tvisitor\txyz\n"
         "# a comment\n"
         "malformed line\n"
     )
     token, visitor = cookies.parse_cookies(text)
     assert token["httpOnly"] is True and token["secure"] is True
-    assert token["expires"] == 2_000_000_000.0
+    assert token["expires"] == float(SOON)
     assert visitor["httpOnly"] is False
     assert visitor["expires"] > time.time()
 
@@ -106,7 +109,7 @@ def test_netscape_round_trip():
             "value": "1",
             "domain": ".x.com",
             "path": "/",
-            "expires": 2_000_000_000,
+            "expires": SOON,
             "httpOnly": True,
             "secure": True,
             "sameSite": "Lax",
@@ -116,7 +119,7 @@ def test_netscape_round_trip():
             "value": "2",
             "domain": "y.com",
             "path": "/p",
-            "expires": 2_000_000_000,
+            "expires": SOON,
             "httpOnly": False,
             "secure": False,
             "sameSite": "Lax",
@@ -158,3 +161,18 @@ def test_export_rejects_unknown_format():
 def test_non_numeric_expiry_is_treated_as_session():
     [c] = cookies.parse_cookies(json.dumps([_ext_cookie(expirationDate="session")]))
     assert c["expires"] > time.time() + 300 * 24 * 3600
+
+
+def test_far_expiry_is_cut_to_what_browsers_keep():
+    import time
+
+    from src.services.browser.cookies import parse_cookies
+
+    now = time.time()
+    netscape = parse_cookies(".a.example\tTRUE\t/\tFALSE\t2147483647\tk\tv\n")
+    extension = parse_cookies(
+        '[{"domain": ".a.example", "name": "a", "value": "b", "path": "/", '
+        f'"expirationDate": {now + 30 * 86400}}}]'
+    )
+    assert now + 398 * 86400 < netscape[0]["expires"] < now + 400 * 86400
+    assert abs(extension[0]["expires"] - (now + 30 * 86400)) < 1

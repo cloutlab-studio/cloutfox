@@ -105,8 +105,10 @@ The API and MCP run only while the app is open and listen only on `127.0.0.1`. S
 - **Start pages.** Opened on launch when no tabs are left from the previous session.
 - **IP change link** for mobile proxies. Called before every launch and from the row menu (⋮ → "Change proxy IP"). CloutFox continues the launch after `CLOUTFOX_ROTATE_WAIT` seconds (8 by default). The API never shows the link, only a `has_rotate_url` flag.
 - **Many profiles.** Create them from a name template (`fb-{n}` × 20) and hand out proxies in order or at random. Or paste lines of `name;proxy;tags;note`, for example an export from another anti-detect browser.
+- **Moving from another anti-detect browser.** "Many profiles" → "From a file" takes the export of AdsPower, Dolphin Anty, GoLogin, Multilogin and similar tools (pick the tool to see how to export from it): CSV, a text table with a header row, Excel `.xlsx` or JSON. CloutFox recognizes the usual column names and shows what it found before creating anything: names, proxies (one column like `host:port:user:pass`, or type, host, port, login and password apart), cookies (JSON or Netscape), tags, groups as folders, notes, OS and start pages. User agents and other fingerprint settings are left out: every profile gets a new, consistent fingerprint. Account logins and passwords are left out too, since the profile list would keep them as plain text. Cookies go into the new profiles in the background, one by one, each with a line in the log. REST: `POST /profiles/import-file` with the file in base64 (`dry_run: true` only reports).
 - **Edit selected.** New proxies, a status, tags to add or remove, for all selected profiles at once.
 - **Clone.** The same settings with no cookies and a new fingerprint.
+- **Check fingerprint.** Row menu ⋮ → "Check fingerprint" on a running profile reads what its browser presents in a background `about:blank` tab, which no site sees, and compares it with the profile: user agent, `navigator.platform` and engine, system fonts of the right OS, the WebGL renderer, the automation flag, screen and window, CPU cores, and through the profile's proxy the timezone and language against the exit IP. Each line says OK, Note (a site may notice) or Leak (the browser contradicts the profile). Two buttons open CreepJS or BrowserLeaks in a new tab of the profile for a deeper look; those sites see the visit. REST `GET /browser/{name}/fingerprint-check`, MCP `check_fingerprint`.
 
 ## WireGuard
 
@@ -193,20 +195,28 @@ The AI agents page shows ready configs for Cursor, VS Code and Claude Desktop.
 | `launch_temp_profile` | a one-time profile: fresh fingerprint, deleted with its data when it stops |
 | `request_human`, `check_human_request` | call a human (captcha, 2FA, sign-in) and wait for the answer |
 | `browser_broadcast` | one action in several running profiles at once |
-| `export_cookies`, `import_cookies`, `get_fingerprint`, `reset_fingerprint` | cookies and fingerprint of a stopped profile |
+| `export_cookies` (`domain`), `import_cookies` | cookies of a profile, running (through its browser) or stopped |
+| `get_fingerprint`, `reset_fingerprint` | fingerprint of a stopped profile |
 | `check_proxy`, `check_profile_ip` | proxy check and geo mismatches |
+| `check_fingerprint` | a running profile's browser against its OS, engine and exit IP: ok, warn or fail per check |
 | `browser_navigate`, `browser_back`, `browser_forward`, `browser_reload` | navigation |
-| `browser_snapshot`, `browser_get_text`, `browser_screenshot` | reading the page; the snapshot marks elements with refs (`e12`, `f1e3` inside an iframe) that every tool takes as `selector` |
+| `browser_snapshot`, `browser_get_text`, `browser_screenshot` | reading the page (a screenshot of the tab or of one element); the snapshot marks elements with refs (`e12`, `f1e3` inside an iframe) that every tool takes as `selector`. It is compact by default; `mode` `interactive` lists only controls, `full` the whole tree; `find`, `selector`, `changes` and `offset` narrow it down |
 | `browser_click`, `browser_click_at`, `browser_hover`, `browser_drag` | mouse |
 | `browser_type` (`delay_ms`), `browser_keyboard_type`, `browser_press` | keyboard |
-| `browser_scroll`, `browser_select`, `browser_wait_for`, `browser_pause` | scrolling, selects, waiting |
+| `browser_fill_form` | several inputs, checkboxes and selects in one call |
+| `browser_scroll`, `browser_select`, `browser_wait_for`, `browser_pause` | scrolling, selects, waiting for an element, a URL, a load state or a network response |
 | `browser_upload` | files into `<input type=file>` or a file chooser |
 | `browser_download`, `browser_downloads` | save a file through the browser (a link to click or a URL) and get its path and text; the list of downloads |
 | `browser_console`, `browser_network` | console messages, page errors and requests of the tab, for debugging (the Chrome engine shows only the browser's own console messages) |
 | `browser_dialogs` | alert/confirm/prompt: recent dialogs and how to answer the next ones |
+| `browser_storage`, `browser_set_storage` | localStorage of the sites open in tabs: read it, or set, remove and clear keys on the active tab's site |
 | `browser_evaluate`, `browser_tabs`, `browser_tab_new`, `browser_tab_select`, `browser_tab_close` | JS and tabs |
 
 `browser_upload` takes only media files (`CLOUTFOX_UPLOAD_EXTENSIONS`: images, video, audio) from `CLOUTFOX_UPLOAD_DIRS` (`~/Pictures` and `~/Videos` by default) and refuses hidden paths and files that look like keys (`.kdbx`, `.pem`, `.key`, `id_*` and so on): an agent reads other people's pages, and a page may ask it to "upload" an SSH key or documents. Add your own media folder in `.env`: `CLOUTFOX_UPLOAD_DIRS=~/Pictures:~/Videos:~/work/posts`.
+
+Page actions take `changes: true` and answer with what they changed on the page: `+` and `-` lines of the compact snapshot, or the whole snapshot when they opened another page. A step and its result then cost one call and a few lines instead of a click plus a full snapshot.
+
+When a page shows a human check, every page action's reply carries a `challenge` field: `cloudflare`, `turnstile`, `recaptcha`, `hcaptcha`, `datadome`, `perimeterx`, `arkose` or `aws_waf`. CloutFox reads it from the tab's title and the addresses of its frames, so the page runs nothing for it. An agent then waits a few seconds and calls `request_human` if the check is still there, instead of clicking at it.
 
 Every download, an agent's or your own click, is kept in `~/Downloads/CloutFox/<profile>` (`CLOUTFOX_DOWNLOAD_DIR`). `browser_download` with a `url` opens it in a background tab of the same browser, so the request carries the profile's proxy, cookies and TLS fingerprint.
 
@@ -298,7 +308,7 @@ Running many accounts may break a platform's rules: that is your responsibility.
 
 CloutFox code is released under the MIT license, see [`LICENSE`](LICENSE). Copyright (c) 2026 Cloutlab.
 
-The builds include third-party components under their own licenses: Python (PSF), Qt and PyQt6 (GPLv3 for PyQt6, LGPLv3 for Qt), Playwright (Apache-2.0) and others. The list and the texts are in the build, in `THIRD-PARTY-LICENSES.txt`. Camoufox (MPL-2.0) is not part of the builds and is downloaded on first launch.
+The builds include third-party components under their own licenses: Python (PSF), Qt and PySide6 (LGPLv3), Playwright (Apache-2.0) and others. The list and the texts are in the build, in `THIRD-PARTY-LICENSES.txt`. Camoufox (MPL-2.0) is not part of the builds and is downloaded on first launch.
 
 ---
 

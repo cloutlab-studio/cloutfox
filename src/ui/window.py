@@ -20,6 +20,9 @@ from .push import Pump
 
 logger = get_logger("ui.window")
 
+# qtpy picks the first Qt binding it finds; CloutFox ships PySide6 (LGPL).
+os.environ.setdefault("QT_API", "pyside6")
+
 DIST = pathlib.Path(__file__).parent / "dist"
 ICON = pathlib.Path(__file__).parent.parent / "assets" / "icon.png"
 # Wayland app id and X11 WM_CLASS; the packages' desktop file names it in StartupWMClass.
@@ -67,6 +70,10 @@ def _qt_app() -> None:
             import ctypes
 
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(WINDOWS_APP_ID)
+    # Headless runs (package tests, CI): Qt WebEngine 6.12 stops the process with
+    # a trap on the GPU path of the offscreen platform once the panel draws.
+    if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+        os.environ.setdefault("QT_QUICK_BACKEND", "software")
     # Qt WebEngine refuses to load once an application exists unless it was
     # imported first; pywebview imports it only later, in webview.start.
     import qtpy.QtWebEngineWidgets  # noqa: F401
@@ -76,7 +83,7 @@ def _qt_app() -> None:
     app = QApplication.instance() or QApplication([sys.argv[0]])
     app.setApplicationName("CloutFox")
     app.setDesktopFileName(APP_ID)
-    # PyQt destroys an application nobody references: without this the window
+    # The bindings destroy an application nobody references: without this the window
     # came up in a second one pywebview made, with no app id (no taskbar icon
     # grouping on Wayland) and with the single-instance server already dead.
     _APP = app

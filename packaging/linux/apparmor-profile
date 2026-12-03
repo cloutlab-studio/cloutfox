@@ -9,7 +9,7 @@ profile cloutfox /opt/cloutfox/python/bin/python3.12 flags=(unconfined) {
   include if exists <local/cloutfox>
 }
 
-profile cloutfox-webengine /opt/cloutfox/python/lib/python3.12/site-packages/PyQt6/Qt6/libexec/QtWebEngineProcess flags=(unconfined) {
+profile cloutfox-webengine /opt/cloutfox/python/lib/python3.12/site-packages/PySide6/Qt/libexec/QtWebEngineProcess flags=(unconfined) {
   userns,
   include if exists <local/cloutfox-webengine>
 }

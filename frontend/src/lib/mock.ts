@@ -153,6 +153,38 @@ export function mockApi(): Api {
     security_info: async () => ({ master: false, duress: false }),
     activity: async () => [],
     cookies_info: async () => ({ fingerprint: "Windows, 1920x1080, 8" }),
+    fingerprint_check: async () => ({
+      status: "warn",
+      items: [
+        { check: "webdriver", title: "Automation flag", status: "ok", detail: "" },
+        { check: "user_agent", title: "User agent", status: "ok", detail: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:135.0) Gecko/20100101 Firefox/135.0" },
+        { check: "fonts", title: "System fonts", status: "ok", detail: "Segoe UI, Consolas" },
+        { check: "webgl", title: "WebGL graphics", status: "ok", detail: "ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0)" },
+        { check: "timezone", title: "Timezone", status: "ok", detail: "Europe/Berlin" },
+        { check: "language", title: "Language", status: "warn", detail: "en-US with an exit in DE" },
+        { check: "exit_ip", title: "Exit IP", status: "ok", detail: "203.0.113.10 · DE" },
+      ],
+    }),
+    fingerprint_test_page: async () => ({ message: "Opened" }),
+    import_file_pick: async () => ({
+      file: "adspower-export.xlsx",
+      total: 3,
+      count: 3,
+      cookies: 2,
+      used: [
+        { field: "Name", column: "name" },
+        { field: "Proxy", column: "proxy" },
+        { field: "Cookies", column: "cookie" },
+        { field: "Folder", column: "group" },
+      ],
+      ignored: ["ua", "username", "password"],
+      problems: ["Row 3, shop-03: proxy type 'ssh' is not supported; created without a proxy"],
+      sample: [
+        { name: "shop-01", proxy: "socks5://203.0.113.10:1080", folder: "Shops", tags: "us", cookies: true },
+        { name: "shop-02", proxy: "http://203.0.113.11:8080", folder: "Shops", tags: "", cookies: true },
+        { name: "shop-03", proxy: "", folder: "", tags: "", cookies: false },
+      ],
+    }),
     encryption_info: async () => ({ encrypted: false, key_by: [], needs_password: false, master: false, ram: true, running: false }),
     warmup_info: async () => ({ count: 10, shared: 3 }),
   };

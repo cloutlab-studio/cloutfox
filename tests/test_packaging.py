@@ -18,11 +18,17 @@ def _minor(ver: str) -> str:
 
 def test_qt_and_webengine_share_a_minor_version():
     pins = _pins()
-    minors = {
-        _minor(pins[name])
-        for name in ("pyqt6", "pyqt6-qt6", "pyqt6-webengine", "pyqt6-webengine-qt6")
-    }
+    names = ("pyside6-essentials", "pyside6-addons", "pyside6-webengine", "shiboken6")
+    minors = {_minor(pins[name]) for name in names}
     assert len(minors) == 1, minors
+
+
+def test_bundles_take_pyside6_never_pyqt():
+    pins = _pins()
+    assert not [name for name in pins if name.startswith("pyqt")]
+    assert "pyside6" not in pins
+    reqs = (ROOT / "requirements.txt").read_text().lower()
+    assert "pyqt" not in reqs and "[qt]" not in reqs
 
 
 def test_release_notes_link_every_package():

@@ -160,6 +160,32 @@ class ImportListRequest(BaseModel):
     engine: str = "camoufox"
 
 
+class ImportFileRequest(BaseModel):
+    filename: str = Field(
+        max_length=255, description="The file's name; its extension picks the reader"
+    )
+    content_base64: str = Field(
+        max_length=90_000_000, description="The file: CSV, TSV, TXT, XLSX or JSON, base64-encoded"
+    )
+    os_type: str = Field("windows", description="For rows that name no OS")
+    engine: str = "camoufox"
+    dry_run: bool = Field(False, description="Only report what would be created")
+
+
+class ImportFileResponse(BaseModel):
+    created: list[str] = Field(default_factory=list)
+    skipped: list[str] = Field(default_factory=list, description="Names that already existed")
+    planned: list[str] = Field(default_factory=list, description="Names a dry run would create")
+    columns: dict[str, str] = Field(
+        default_factory=dict, description="CloutFox field -> the file's column"
+    )
+    ignored: list[str] = Field(default_factory=list, description="Columns left out")
+    problems: list[str] = Field(default_factory=list)
+    cookies_pending: int = Field(
+        0, description="New profiles whose cookies are being added in the background"
+    )
+
+
 class BulkCreateResponse(BaseModel):
     created: list[str]
     skipped: list[str] = Field(default_factory=list, description="Names that already existed")

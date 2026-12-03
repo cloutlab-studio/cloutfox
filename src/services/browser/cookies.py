@@ -1,4 +1,7 @@
-"""Cookie export/import for stopped profiles.
+"""Cookie export/import.
+
+A stopped profile is read through cookie_tool.py; a running one through its
+page controller (the API routes pick).
 
 Cookies travel between three shapes:
 - Playwright: what cookie_tool.py reads from and writes to the browser.
@@ -38,6 +41,19 @@ FORMATS = ("json", "netscape")
 # session cookie would vanish before the profile is ever opened. Imported
 # session cookies get this lifetime instead.
 _SESSION_COOKIE_TTL = 365 * 24 * 3600
+# Browsers keep a cookie at most 400 days, and Firefox silently refuses one that
+# expires later instead of shortening it. Exports from other tools often carry
+# expiry dates years ahead (2038 is common), so those are cut to this lifetime.
+_MAX_COOKIE_TTL = 399 * 24 * 3600
+
+
+def _within_limit(cookies: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    latest = time.time() + _MAX_COOKIE_TTL
+    for cookie in cookies:
+        expires = cookie.get("expires")
+        if isinstance(expires, int | float) and expires > latest:
+            cookie["expires"] = latest
+    return cookies
 
 
 class CookieError(Exception):
@@ -216,8 +232,8 @@ def parse_cookies(text: str) -> list[dict[str, Any]]:
             data = data.get("cookies", [data])
         if not isinstance(data, list):
             raise CookieError("Cookie JSON must be a list of cookies")
-        return _from_json(data)
-    return _from_netscape(text)
+        return _within_limit(_from_json(data))
+    return _within_limit(_from_netscape(text))
 
 
 # --- Public API --------------------------------------------------------------
@@ -229,6 +245,7 @@ def export_cookies(
     fmt: str = "json",
     engine: str = "camoufox",
     profile_dir: str | None = None,
+    domain: str | None = None,
 ) -> tuple[str, int]:
     """Return (text, count) of a stopped profile's cookies in `fmt`."""
     if fmt not in FORMATS:
@@ -237,11 +254,32 @@ def export_cookies(
         "cookies"
     ]
     logger.info("Exported %d cookies from %s (%s)", len(cookies), profile_name, fmt)
+    return format_cookies(cookies, fmt, domain)
+
+
+def only_domain(cookies: list[dict[str, Any]], domain: str | None) -> list[dict[str, Any]]:
+    """Cookies of one site and its subdomains; all of them without a domain."""
+    needle = (domain or "").strip().lstrip(".").lower()
+    if not needle:
+        return cookies
+    return [
+        c
+        for c in cookies
+        if (host := str(c.get("domain", "")).lstrip(".").lower()) == needle
+        or host.endswith("." + needle)
+    ]
+
+
+def format_cookies(
+    cookies: list[dict[str, Any]], fmt: str = "json", domain: str | None = None
+) -> tuple[str, int]:
+    """(text, count) of Playwright cookies in `fmt`, optionally of one site only."""
+    cookies = only_domain(cookies, domain)
+    if fmt not in FORMATS:
+        raise CookieError(f"Unknown format '{fmt}'. Use one of: {', '.join(FORMATS)}")
     if fmt == "netscape":
         return _to_netscape(cookies), len(cookies)
-    return json.dumps(_to_extension_json(cookies), indent=2, ensure_ascii=False), len(
-        cookies,
-    )
+    return json.dumps(_to_extension_json(cookies), indent=2, ensure_ascii=False), len(cookies)
 
 
 def import_cookies(

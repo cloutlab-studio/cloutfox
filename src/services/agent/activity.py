@@ -43,6 +43,8 @@ _KEEP_PARAMS = {
     "clear",
     "delay",
     "accept",
+    "domain",
+    "origin",
 }
 
 

@@ -91,7 +91,9 @@ PRUNE = (
 # A wheel that installs but cannot load (a missing DLL) fails the bundle here. Qt on
 # Linux needs system libraries the build machine may lack; the package tests cover it.
 IMPORT_CHECK = "import webview, camoufox, src.api.app, src.ui.window"
-IMPORT_CHECK_WINDOWS = "import PyQt6.QtWebEngineWidgets, qtpy.QtWebEngineCore, webview.platforms.qt"
+IMPORT_CHECK_WINDOWS = (
+    "import PySide6.QtWebEngineWidgets, qtpy.QtWebEngineCore, webview.platforms.qt"
+)
 KEEP_QT_TRANSLATIONS = ("_ru.qm", "_en.qm")
 # The Qt the window needs (pywebview's Qt backend, Qt WebEngine): on Linux the
 # other Qt libraries, QML modules and plugins are removed (about half the size).
@@ -110,8 +112,11 @@ QT_MODULES = (
     "QtQuick",
     "QtPositioning",
     "QtDBus",
-    "sip",
 )
+# PySide6's development files and tools (designer, linguist, qmlls...): the app only
+# imports the modules. QtWebEngineProcess is the one program the window runs.
+PYSIDE_DEV = ("include", "typesystems", "glue", "doc", "scripts", "qml", "metatypes", "lib/cmake")
+WEBENGINE_PROCESS = "QtWebEngineProcess"
 QT_PLUGINS = (
     "platforms",
     "platforminputcontexts",
@@ -426,10 +431,8 @@ def _prune(python_dir: Path) -> None:
         path = python_dir / rel
         if path.is_dir():
             shutil.rmtree(path)
-    for translations in python_dir.rglob("Qt6/translations"):
-        for qm in translations.rglob("*.qm"):
-            if not qm.name.endswith(KEEP_QT_TRANSLATIONS):
-                qm.unlink()
+    for pyside in python_dir.rglob("site-packages/PySide6"):
+        _prune_pyside(pyside)
     for tests in python_dir.rglob("site-packages/*/tests"):
         if tests.is_dir() and not (tests / "__init__.py").exists():
             shutil.rmtree(tests)
@@ -437,8 +440,8 @@ def _prune(python_dir: Path) -> None:
         # crypt needs libcrypt.so.1, which many distributions no longer install.
         for crypt in python_dir.rglob("lib-dynload/_crypt.*"):
             crypt.unlink()
-        for pyqt in python_dir.rglob("site-packages/PyQt6"):
-            _prune_qt(pyqt)
+        for pyside in python_dir.rglob("site-packages/PySide6"):
+            _prune_qt(pyside)
 
 
 def _needed(path: Path) -> list[str]:
@@ -450,20 +453,40 @@ def _needed(path: Path) -> list[str]:
     ]
 
 
-def _prune_qt(pyqt: Path) -> None:
-    qt = pyqt / "Qt6"
+def _is_tool(path: Path) -> bool:
+    if not path.is_file() or path.stem == WEBENGINE_PROCESS:
+        return False
+    if path.suffix == ".exe":
+        return True
+    return path.suffix == "" and os.access(path, os.X_OK)
+
+
+def _prune_pyside(pyside: Path) -> None:
+    for name in PYSIDE_DEV:
+        for path in (pyside / name, pyside / "Qt" / name):
+            if path.is_dir():
+                shutil.rmtree(path)
+    for folder in (pyside, pyside / "Qt" / "libexec"):
+        if folder.is_dir():
+            for path in folder.iterdir():
+                if _is_tool(path):
+                    path.unlink()
+    for translations in pyside.rglob("translations"):
+        for qm in translations.rglob("*.qm"):
+            if not qm.name.endswith(KEEP_QT_TRANSLATIONS):
+                qm.unlink()
+
+
+def _prune_qt(pyside: Path) -> None:
+    qt = pyside / "Qt"
     lib = qt / "lib"
     for plugins in (qt / "plugins").iterdir():
         if plugins.name not in QT_PLUGINS:
             shutil.rmtree(plugins)
-    for name in ("qml", "qsci"):
-        if (qt / name).exists():
-            shutil.rmtree(qt / name)
-    if (pyqt / "bindings").exists():
-        shutil.rmtree(pyqt / "bindings")
     shipped = {p.name for p in lib.iterdir()}
-    modules = [pyqt / f"{m}.abi3.so" for m in QT_MODULES if (pyqt / f"{m}.abi3.so").exists()]
-    roots = [*modules, *(qt / "plugins").rglob("*.so"), *(qt / "libexec").glob("*")]
+    modules = [pyside / f"{m}.abi3.so" for m in QT_MODULES if (pyside / f"{m}.abi3.so").exists()]
+    bindings = sorted(pyside.glob("libpyside6*.so*"))
+    roots = [*modules, *bindings, *(qt / "plugins").rglob("*.so"), *(qt / "libexec").glob("*")]
     keep: set[str] = set()
     queue = list(roots)
     while queue:
@@ -478,7 +501,7 @@ def _prune_qt(pyqt: Path) -> None:
     for plugin in (qt / "plugins").rglob("*.so"):
         if any(n.startswith("libQt6") and not (lib / n).exists() for n in _needed(plugin)):
             plugin.unlink()
-    for module in pyqt.glob("*.abi3.so"):
+    for module in pyside.glob("Qt*.abi3.so"):
         if module not in modules:
             module.unlink()
             module.with_name(module.name.split(".")[0] + ".pyi").unlink(missing_ok=True)

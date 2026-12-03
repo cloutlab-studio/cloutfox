@@ -1,5 +1,26 @@
 # Changelog
 
+## [3.3.0] - 2026-12-03
+
+### Added
+- Row menu ⋮ → "Check fingerprint" on a running profile: user agent, platform, engine, system fonts, WebGL, the automation flag, screen, CPU cores, and the timezone and language against the exit IP, each marked OK, Note or Leak. The browser is read in a background `about:blank` tab no site sees; CreepJS and BrowserLeaks open from the same dialog for a deeper look. REST `GET /browser/{name}/fingerprint-check`, MCP `check_fingerprint`.
+- "Many profiles" → "From a file" moves profiles from AdsPower, Dolphin Anty, GoLogin, Multilogin and similar tools: CSV, a text table, Excel `.xlsx` or JSON. Tiles with each tool's name and a monogram in its colour show how to export from it. It shows the recognized columns, a sample and the rows it had to change before creating anything, brings over names, proxies, cookies, tags, groups as folders, notes, OS and start pages, and adds the cookies in the background. Fingerprint settings and account passwords stay behind. REST: `POST /profiles/import-file`.
+- `browser_fill_form` fills several fields in one call: text into inputs and text areas, `true` or `false` for checkboxes and radios, an option value or label for selects. It stops at the first field that fails and says how many were filled.
+- `browser_wait_for` waits for the tab's URL to contain a text (`url`, for a redirect after a login) and for a network response (`response`, returns its status). A response that arrived after the agent's last action counts, so the wait right after a click does not miss a fast reply.
+- `browser_screenshot` takes a `selector` to capture one element, such as a captcha or a chart.
+- Page actions (`browser_navigate`, `browser_click`, `browser_type`, `browser_press`, `browser_fill_form` and the rest) take `changes: true` and return what they changed on the page as `+` and `-` lines of the compact snapshot, or the whole compact snapshot when they opened another page. An agent no longer needs a separate snapshot call after each step.
+- `export_cookies` and `import_cookies` work on a running profile through its browser, so an agent no longer stops the profile for them; the panel's cookie dialog too. `export_cookies` takes `domain` to keep one site's cookies and its subdomains'.
+- `browser_storage` reads the localStorage of the sites open in tabs, and `browser_set_storage` sets, removes or clears keys on the active tab's site.
+- Page actions report a human check: when the tab shows a Cloudflare page, Turnstile, reCAPTCHA, hCaptcha, DataDome, PerimeterX, Arkose or an AWS WAF captcha, the reply carries `challenge` with its kind, read from the title and the frame addresses, so an agent knows to call `request_human` instead of clicking at it.
+- `browser_snapshot` takes `find` (only the lines with a text, under their sections), `selector` (one element's subtree), `changes` (only what differs from the previous snapshot) and `offset` (the next part of a long page, from `next_offset`).
+
+### Changed
+- `browser_snapshot` returns a compact view by default: layout wrappers, URLs and text repeated inside buttons and links are left out, a paragraph with its links is one line, links read `[text](e12)`. On the pages we measured it is 4 to 7 times shorter than the full tree with the same refs and text. `mode: "interactive"` keeps only what can be clicked or typed into, under its headings, and alerts; `mode: "full"` gives the previous output. Every view is built in CloutFox from the same tree Playwright reads in its isolated world, so a site sees nothing new.
+- The window runs on PySide6 (LGPLv3) in place of PyQt6 (GPLv3), with Qt 6.12. The builds as a whole are no longer bound by the GPL; CloutFox's own code stays MIT. Profiles, settings and the panel stay as they were.
+
+### Fixed
+- Imported cookies that expire more than 400 days ahead (common in exports from other tools, often 2038) were silently dropped: Firefox refuses them instead of shortening them. Their expiry is now cut to 399 days on import, which is as long as browsers keep a cookie anyway.
+
 ## [3.2.0] - 2026-12-03
 
 ### Added

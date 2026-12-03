@@ -3,12 +3,20 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
-class NavigateRequest(BaseModel):
+class Watched(BaseModel):
+    changes: bool = Field(
+        False,
+        description="Return what the action changed on the page (compact snapshot lines with "
+        "+ and -), or the whole compact snapshot when it opened another page",
+    )
+
+
+class NavigateRequest(Watched):
     url: str
     wait_until: Literal["load", "domcontentloaded", "networkidle", "commit"] = "load"
 
 
-class ClickRequest(BaseModel):
+class ClickRequest(Watched):
     selector: str = Field(
         description="A ref from the snapshot (e12) or a Playwright selector: CSS, text=..., "
         "role=button[name='...']"
@@ -16,7 +24,7 @@ class ClickRequest(BaseModel):
     timeout: int = Field(10_000, ge=100, le=120_000)
 
 
-class TypeRequest(BaseModel):
+class TypeRequest(Watched):
     selector: str
     text: str = Field(max_length=20_000)
     submit: bool = Field(False, description="Press Enter after typing")
@@ -25,40 +33,40 @@ class TypeRequest(BaseModel):
     delay: float = Field(0, ge=0, le=300, description="Milliseconds between key presses")
 
 
-class PressRequest(BaseModel):
+class PressRequest(Watched):
     key: str = Field(description="Key name such as Enter, Tab, Escape, Control+A")
     selector: str | None = None
 
 
-class ClickAtRequest(BaseModel):
+class ClickAtRequest(Watched):
     x: float = Field(ge=0, description="Viewport X in CSS pixels, as on a screenshot")
     y: float = Field(ge=0, description="Viewport Y in CSS pixels, as on a screenshot")
 
 
-class KeyboardTypeRequest(BaseModel):
+class KeyboardTypeRequest(Watched):
     text: str = Field(max_length=20_000)
     delay: float = Field(0, ge=0, le=300, description="Milliseconds between key presses")
 
 
-class HoverRequest(BaseModel):
+class HoverRequest(Watched):
     selector: str
     timeout: int = Field(10_000, ge=100, le=120_000)
 
 
-class ScrollRequest(BaseModel):
+class ScrollRequest(Watched):
     dy: float = Field(600, ge=-20_000, le=20_000, description="Pixels down (negative: up)")
     dx: float = Field(0, ge=-20_000, le=20_000, description="Pixels right (negative: left)")
     selector: str | None = Field(None, description="Scroll this element into view instead")
     timeout: int = Field(10_000, ge=100, le=120_000)
 
 
-class SelectRequest(BaseModel):
+class SelectRequest(Watched):
     selector: str
     values: list[str] = Field(min_length=1, max_length=50, description="Option values or labels")
     timeout: int = Field(10_000, ge=100, le=120_000)
 
 
-class DragRequest(BaseModel):
+class DragRequest(Watched):
     source: str
     target: str
     timeout: int = Field(10_000, ge=100, le=120_000)
@@ -86,7 +94,30 @@ class WaitRequest(BaseModel):
     selector: str | None = Field(None, description="Selector or snapshot ref to wait for")
     state: Literal["attached", "detached", "visible", "hidden"] = "visible"
     load_state: Literal["load", "domcontentloaded", "networkidle"] | None = None
+    url: str | None = Field(
+        None, max_length=2_000, description="Wait until the tab's URL contains this text"
+    )
+    response: str | None = Field(
+        None,
+        max_length=2_000,
+        description="Wait for a response whose URL contains this text; one that arrived "
+        "after the last action counts",
+    )
     timeout: int = Field(15_000, ge=100, le=120_000)
+
+
+class FormField(BaseModel):
+    selector: str = Field(description="Snapshot ref (e12) or Playwright selector")
+    value: str = Field(
+        max_length=20_000,
+        description="Text for inputs; true/false for checkboxes and radios; "
+        "option value or label for selects",
+    )
+
+
+class FillFormRequest(Watched):
+    fields: list[FormField] = Field(min_length=1, max_length=50)
+    timeout: int = Field(10_000, ge=100, le=120_000)
 
 
 class DownloadRequest(BaseModel):
@@ -103,6 +134,14 @@ class EvaluateRequest(BaseModel):
         max_length=200_000,
         description="JavaScript expression or function body, e.g. document.title",
     )
+
+
+class StorageRequest(BaseModel):
+    items: dict[str, str] = Field(
+        default_factory=dict, max_length=10_000, description="Keys to set to these values"
+    )
+    remove: list[str] = Field(default_factory=list, max_length=10_000, description="Keys to delete")
+    clear: bool = Field(False, description="Empty the site's localStorage first")
 
 
 class TabNewRequest(BaseModel):

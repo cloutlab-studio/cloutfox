@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import base64
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
@@ -17,6 +17,7 @@ from ..schemas.page import (
     DownloadRequest,
     DragRequest,
     EvaluateRequest,
+    FillFormRequest,
     HoverRequest,
     KeyboardTypeRequest,
     NavigateRequest,
@@ -24,6 +25,7 @@ from ..schemas.page import (
     PressRequest,
     ScrollRequest,
     SelectRequest,
+    StorageRequest,
     TabNewRequest,
     TypeRequest,
     UploadRequest,
@@ -80,12 +82,30 @@ def reload(name: str, pm=_PM, bl=_BL) -> dict:
 def snapshot(
     name: str,
     max_chars: int = Query(40_000, ge=500, le=200_000),
-    refs: bool = Query(True, description="Mark elements with [ref=e12] and include iframes"),
+    refs: bool = Query(True, description="Mark elements with refs and include iframes"),
+    mode: Literal["compact", "interactive", "full"] = Query(
+        "compact",
+        description="compact: no layout wrappers or URLs; interactive: only what can be "
+        "clicked or typed into, under its headings; full: Playwright's tree as is",
+    ),
+    selector: str | None = Query(None, max_length=2_000, description="Only this element"),
+    find: str | None = Query(None, max_length=500, description="Only lines with this text"),
+    offset: int = Query(0, ge=0, description="First line, from next_offset of a long result"),
+    changes: bool = Query(False, description="Only what differs from the previous snapshot"),
     pm=_PM,
     bl=_BL,
 ) -> dict:
     """Accessibility tree of the active tab; its refs work in place of selectors."""
-    return _run(name, pm, bl, "snapshot", {"max_chars": max_chars, "refs": refs})
+    params = {
+        "max_chars": max_chars,
+        "refs": refs,
+        "mode": mode,
+        "selector": selector,
+        "find": find,
+        "offset": offset,
+        "changes": changes,
+    }
+    return _run(name, pm, bl, "snapshot", params)
 
 
 @router.get("/text")
@@ -170,6 +190,12 @@ def wait_for(name: str, body: WaitRequest, pm=_PM, bl=_BL) -> dict:
     return _run(name, pm, bl, "wait_for", body.model_dump())
 
 
+@router.post("/fill-form")
+def fill_form(name: str, body: FillFormRequest, pm=_PM, bl=_BL) -> dict:
+    """Fill several inputs, checkboxes and selects in one call."""
+    return _run(name, pm, bl, "fill_form", body.model_dump())
+
+
 @router.post("/download")
 def download(name: str, body: DownloadRequest, pm=_PM, bl=_BL) -> dict:
     """Save a file through the browser: click a selector, or open a URL in a background tab.
@@ -232,12 +258,17 @@ def network(
 def screenshot(
     name: str,
     full_page: bool = False,
+    selector: str | None = Query(None, max_length=2_000),
     format: str = Query("png", pattern="^(png|json)$"),
     pm=_PM,
     bl=_BL,
 ) -> Any:
-    """PNG of the active tab; `format=json` returns it base64-encoded with url and title."""
-    result = _run(name, pm, bl, "screenshot", {"full_page": full_page})
+    """PNG of the active tab, or of one element with `selector`; `format=json` returns it
+    base64-encoded with url and title."""
+    params: dict[str, Any] = {"full_page": full_page}
+    if selector:
+        params["selector"] = selector
+    result = _run(name, pm, bl, "screenshot", params)
     if format == "json":
         return result
     return Response(
@@ -245,6 +276,23 @@ def screenshot(
         media_type="image/png",
         headers={"Cache-Control": "no-store"},
     )
+
+
+@router.get("/storage")
+def storage(
+    name: str,
+    origin: str | None = Query(None, max_length=2_000),
+    pm=_PM,
+    bl=_BL,
+) -> dict:
+    """localStorage of the sites open in tabs, per origin; `origin` keeps one."""
+    return _run(name, pm, bl, "storage", {"origin": origin})
+
+
+@router.post("/storage")
+def set_storage(name: str, body: StorageRequest, pm=_PM, bl=_BL) -> dict:
+    """Change the active tab's localStorage: clear, remove keys, set items."""
+    return _run(name, pm, bl, "set_storage", body.model_dump())
 
 
 @router.post("/evaluate")

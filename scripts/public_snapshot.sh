@@ -31,7 +31,7 @@ scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 export GIT_INDEX_FILE="$scratch/index"
 git read-tree "$source"
-git rm -q --cached --ignore-unmatch -- "${PRIVATE_PATHS[@]}"
+git update-index --force-remove -- "${PRIVATE_PATHS[@]}"
 tree="$(git write-tree)"
 unset GIT_INDEX_FILE
 

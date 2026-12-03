@@ -166,7 +166,18 @@ def test_api_agent_kit_routes_forward_their_params(app):
     assert client.post(f"{base}/wait", json={"load_state": "networkidle"}).status_code == 200
     assert client.get(f"{base}/console?tab=other").status_code == 422
     assert calls[-6:] == [
-        ("snapshot", {"max_chars": 40_000, "refs": False}),
+        (
+            "snapshot",
+            {
+                "max_chars": 40_000,
+                "refs": False,
+                "mode": "compact",
+                "selector": None,
+                "find": None,
+                "offset": 0,
+                "changes": False,
+            },
+        ),
         (
             "download",
             {
@@ -191,6 +202,39 @@ def test_api_agent_kit_routes_forward_their_params(app):
         ),
         (
             "wait_for",
-            {"selector": None, "state": "visible", "load_state": "networkidle", "timeout": 15_000},
+            {
+                "selector": None,
+                "state": "visible",
+                "load_state": "networkidle",
+                "url": None,
+                "response": None,
+                "timeout": 15_000,
+            },
         ),
     ]
+
+
+def test_api_fill_form_and_element_screenshot(app):
+    client, container, calls = app
+    client.post("/api/v1/profiles", json={"name": "a"})
+    client.post("/api/v1/browser/a/launch")
+    base = "/api/v1/browser/a/page"
+    fields = [{"selector": "e3", "value": "secret"}, {"selector": "e4", "value": "true"}]
+    assert client.post(f"{base}/fill-form", json={"fields": fields}).status_code == 200
+    assert calls[-1] == ("fill_form", {"fields": fields, "timeout": 10_000, "changes": False})
+    body = {"fields": fields, "changes": True}
+    assert client.post(f"{base}/fill-form", json=body).status_code == 200
+    assert calls[-1][1]["changes"] is True
+    assert client.post(f"{base}/fill-form", json={"fields": []}).status_code == 422
+    assert client.get(f"{base}/screenshot?selector=e9&format=json").status_code == 200
+    assert calls[-1] == ("screenshot", {"full_page": False, "selector": "e9"})
+    assert client.get(f"{base}/screenshot?format=json").status_code == 200
+    assert calls[-1] == ("screenshot", {"full_page": False})
+
+
+def test_fill_form_values_never_reach_the_activity_log():
+    fields = [{"selector": "#password", "value": "hunter2"}]
+    assert summarize("fill_form", {"fields": fields, "timeout": 10_000}) == {
+        "fields": "<1 items>",
+        "timeout": 10_000,
+    }

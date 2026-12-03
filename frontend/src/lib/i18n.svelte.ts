@@ -1,4 +1,4 @@
-// Strings come from src/core/strings.py (both languages live there); the page
+// Strings come from src/core/strings/ (en.py and ru.py); the page
 // gets the active table at boot and after a language switch.
 
 const state = $state({ table: {} as Record<string, string>, language: "ru" });

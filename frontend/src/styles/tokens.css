@@ -57,6 +57,13 @@
   --t-dur: 0.38s;
   --t-dur-fast: 0.16s;
 
+  /* Brand colours of the tools profiles are imported from (monograms only) */
+  --src-adspower: #0047e1;
+  --src-dolphin: #ab29eb;
+  --src-gologin: #191919;
+  --src-multilogin: #005ff9;
+  --src-ink: #ffffff;
+
   /* The app's states */
   --dim: #6b6658;
   --rule-soft: #b8b09a;

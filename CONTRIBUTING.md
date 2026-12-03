@@ -21,7 +21,7 @@ Thanks for helping. This page has what you need to get a change merged quickly.
    ```
 
 3. Make the change and add a test that fails without it.
-4. Add interface strings to `src/core/strings.py` in both English and Russian.
+4. Add interface strings to `src/core/strings/en.py` and `src/core/strings/ru.py`.
 5. If you changed the panel (`frontend/`), rebuild it (`cd frontend && npm ci && npm run build`) and commit `src/ui/dist`.
 6. Write commit messages following [Conventional Commits](https://www.conventionalcommits.org/): `fix: …`, `feat: …`, `docs: …`.
 7. Open a pull request and describe what changed, why, and how you tested it.

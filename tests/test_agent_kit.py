@@ -2,6 +2,8 @@
 
 import asyncio
 import os
+import re
+import time
 
 import pytest
 
@@ -75,6 +77,92 @@ def test_wait_for_needs_something_to_wait_for():
         asyncio.run(PageController(_Context()).wait_for())
 
 
+def test_fill_form_checks_every_field_first():
+    controller = PageController(_Context())
+    with pytest.raises(ControlError, match="at least one"):
+        asyncio.run(controller.fill_form([]))
+
+
+class _Request:
+    method = "POST"
+    resource_type = "fetch"
+    frame = None
+
+
+class _Response:
+    request = _Request()
+
+    def __init__(self, url, status=200):
+        self.url = url
+        self.status = status
+
+
+def test_wait_response_sees_a_reply_that_came_after_the_last_action():
+    async def main():
+        c = PageController(_Context())
+        c._acted_at = 0.0
+        c._on_response(_Response("https://a.test/api/login?x=1", 302))
+        return await c._wait_response("/api/login", 1_000)
+
+    got = asyncio.run(main())
+    assert got["status"] == 302 and "_page" not in got
+
+
+def test_wait_response_ignores_replies_older_than_the_last_action():
+    async def main():
+        c = PageController(_Context())
+        c._on_response(_Response("https://a.test/api/save"))
+        c._acted_at = time.time() + 1
+        waiting = asyncio.ensure_future(c._wait_response("/api/save", 2_000))
+        await asyncio.sleep(0.05)
+        assert not waiting.done()
+        c._on_response(_Response("https://a.test/api/other"))
+        c._on_response(_Response("https://a.test/api/save", 201))
+        got = await waiting
+        assert c._response_waiters == []
+        return got
+
+    assert asyncio.run(main())["status"] == 201
+
+
+def test_wait_response_times_out_with_a_plain_message():
+    async def main():
+        c = PageController(_Context())
+        await c._wait_response("/never", 100)
+
+    with pytest.raises(ControlError, match="No response"):
+        asyncio.run(main())
+
+
+def test_acting_actions_move_the_response_mark():
+    c = PageController(_Context())
+    with pytest.raises(ControlError):
+        asyncio.run(c.dispatch("fill_form", {"fields": []}))
+    assert c._acted_at > 0
+    mark = c._acted_at
+    with pytest.raises(ControlError):
+        asyncio.run(c.dispatch("wait_for", {}))
+    assert c._acted_at == mark
+
+
+def test_screenshot_takes_full_page_or_a_selector():
+    with pytest.raises(ControlError, match="either"):
+        asyncio.run(_Shot().screenshot(full_page=True, selector="e1"))
+
+
+class _Shot(PageController):
+    def __init__(self):
+        super().__init__(_Context())
+
+    async def _page(self):
+        return object()
+
+
+def _ref_of(snapshot: str, text: str) -> str:
+    line = next(line for line in snapshot.splitlines() if text in line)
+    return re.search(r"[\[(]((?:f\d+)?e\d+)[\])]", line.split(text, 1)[1]).group(1)
+
+
 def _camoufox_fetched() -> bool:
     try:
         from camoufox.pkgman import installed_verstr
@@ -86,8 +174,14 @@ def _camoufox_fetched() -> bool:
 
 _INDEX = """<html><head><title>Kit</title></head><body>
 <button onclick="document.title='pressed'">Press me</button>
+<button onclick="document.getElementById('out').innerHTML='<p>Revealed text</p><button>Next step</button>'">Reveal</button>
+<div id="out"></div>
 <a href="/file.csv">Get file</a>
 <iframe src="/frame"></iframe>
+<form><input name="email"><textarea name="note"></textarea>
+<input type="checkbox" name="agree"><select name="plan">
+<option value="free">Free plan</option><option value="pro">Pro plan</option></select>
+<button type="button" id="save" onclick="fetch('/api/save').then(() => history.pushState({}, '', '/done'))">Save</button></form>
 <script>
 console.log('hello'); console.error('bad thing');
 fetch('/api/missing');
@@ -143,6 +237,7 @@ async def _site():
     app.router.add_get("/frame", _frame)
     app.router.add_get("/file.csv", _file_csv)
     app.router.add_get("/logs/42", _log)
+    app.router.add_get("/api/save", _log)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0)
@@ -154,15 +249,38 @@ async def _scenario(context, base: str, downloads: str, page_console: bool = Tru
     if not context.pages:
         await context.new_page()
     c = PageController(context, downloads)
-    await c.dispatch("navigate", {"url": base + "/"})
+    opened = await c.dispatch("navigate", {"url": base + "/", "changes": True})
+    assert opened["title"] == "Kit" and 'button "Press me"' in opened["snapshot"]
     await c.dispatch("pause", {"ms": 500})
 
+    full = (await c.dispatch("snapshot", {"mode": "full"}))["snapshot"]
+    assert '- button "Press me" [ref=' in full and "/url: /file.csv" in full
     snap = (await c.dispatch("snapshot", {}))["snapshot"]
-    press = next(line for line in snap.splitlines() if "Press me" in line)
-    inner = next(line for line in snap.splitlines() if "Inner" in line)
-    press_ref = press.split("[ref=")[1].split("]")[0]
-    inner_ref = inner.split("[ref=")[1].split("]")[0]
-    assert inner_ref.startswith("f")
+    assert len(snap) < len(full) and "/file.csv" not in snap
+    press_ref = _ref_of(snap, "Press me")
+    inner_ref = _ref_of(snap, "Inner")
+    assert inner_ref.startswith("f") and f"[Get file]({_ref_of(snap, 'Get file')})" in snap
+    assert press_ref in full and inner_ref in full
+
+    controls = (await c.dispatch("snapshot", {"mode": "interactive"}))["snapshot"]
+    assert f'button "Press me" [{press_ref}]' in controls
+    found = (await c.dispatch("snapshot", {"find": "press"}))["snapshot"]
+    assert "Press me" in found and "Reveal" not in found
+    form_only = (await c.dispatch("snapshot", {"selector": "form"}))["snapshot"]
+    assert "Save" in form_only and "Press me" not in form_only
+    first = await c.dispatch("snapshot", {"max_chars": 40})
+    assert first["truncated"] and first["next_offset"] > 0
+    rest = await c.dispatch("snapshot", {"offset": first["next_offset"]})
+    assert rest["snapshot"] and not rest["snapshot"].startswith(first["snapshot"])
+
+    revealed = await c.dispatch("click", {"selector": _ref_of(snap, "Reveal"), "changes": True})
+    assert "snapshot" not in revealed and revealed["added"] >= 2
+    added = [line for line in revealed["changes"].splitlines() if line.startswith("+ ")]
+    assert any("Revealed text" in line for line in added)
+    assert any('button "Next step"' in line for line in added)
+    again = await c.dispatch("snapshot", {"changes": True})
+    assert again["changes"] == "" and again["added"] == again["removed"] == 0
+
     assert (await c.dispatch("click", {"selector": press_ref}))["title"] == "pressed"
     assert (await c.dispatch("click", {"selector": inner_ref}))["title"] == "inner"
 
@@ -202,6 +320,66 @@ async def _scenario(context, base: str, downloads: str, page_console: bool = Tru
 
     await c.dispatch("wait_for", {"load_state": "networkidle"})
     await c.dispatch("wait_for", {"selector": press_ref, "state": "visible"})
+
+    form = await c.dispatch(
+        "fill_form",
+        {
+            "fields": [
+                {"selector": "input[name=email]", "value": "user@example.com"},
+                {"selector": "textarea[name=note]", "value": "two\nlines"},
+                {"selector": "input[name=agree]", "value": "true"},
+                {"selector": "select[name=plan]", "value": "Pro plan"},
+            ]
+        },
+    )
+    assert [f["kind"] for f in form["filled"]] == ["fill", "fill", "check", "select"]
+    values = await c.dispatch(
+        "evaluate",
+        {
+            "script": "[document.querySelector('[name=email]').value,"
+            " document.querySelector('[name=note]').value,"
+            " document.querySelector('[name=agree]').checked,"
+            " document.querySelector('[name=plan]').value]"
+        },
+    )
+    assert values["result"] == ["user@example.com", "two\nlines", True, "pro"]
+    with pytest.raises(ControlError, match="Field 2"):
+        await c.dispatch(
+            "fill_form",
+            {
+                "fields": [
+                    {"selector": "input[name=email]", "value": "x"},
+                    {"selector": "#missing", "value": "y"},
+                ],
+                "timeout": 500,
+            },
+        )
+
+    await c.dispatch("click", {"selector": "#save"})
+    await c.dispatch("pause", {"ms": 300})
+    saved = await c.dispatch("wait_for", {"response": "/api/save", "url": "/done"})
+    assert saved["response"]["status"] == 200 and saved["url"].endswith("/done")
+    shot = await c.dispatch("screenshot", {"selector": "#save"})
+    assert shot["png_base64"]
+
+    # A plain navigation since the last snapshot: the diff is still against this page.
+    await c.dispatch("navigate", {"url": base + "/frame"})
+    await c.dispatch("snapshot", {})
+    await c.dispatch("navigate", {"url": base + "/"})
+    await c.dispatch("pause", {"ms": 300})
+    after_plain_navigation = await c.dispatch("click", {"selector": "text=Reveal", "changes": True})
+    assert "snapshot" not in after_plain_navigation and after_plain_navigation["added"] >= 2
+
+    added = await c.dispatch("add_cookies", {"cookies": [{"name": "k", "value": "v", "url": base}]})
+    assert added["imported"] == 1
+    assert "k" in {x["name"] for x in (await c.dispatch("cookies", {}))["cookies"]}
+    changed = await c.dispatch("set_storage", {"items": {"lang": "de"}})
+    assert changed["origin"] == base and changed["keys"] >= 1
+    stored = (await c.dispatch("storage", {"origin": base}))["origins"]
+    assert stored == [{"origin": base, "local_storage": {"lang": "de"}}]
+    assert "challenge" not in await c.dispatch("snapshot", {"mode": "interactive"})
+    await c.dispatch("evaluate", {"script": "document.title = 'Just a moment...'"})
+    assert (await c.dispatch("snapshot", {"mode": "interactive"}))["challenge"] == "cloudflare"
 
 
 @pytest.mark.skipif(not _camoufox_fetched(), reason="Camoufox not fetched")

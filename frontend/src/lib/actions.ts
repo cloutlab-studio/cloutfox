@@ -9,6 +9,7 @@ import Confirm from "../dialogs/Confirm.svelte";
 import Cookies from "../dialogs/Cookies.svelte";
 import Encryption from "../dialogs/Encryption.svelte";
 import Export from "../dialogs/Export.svelte";
+import FingerprintCheck from "../dialogs/FingerprintCheck.svelte";
 import FolderName from "../dialogs/FolderName.svelte";
 import MoveTo from "../dialogs/MoveTo.svelte";
 import PasswordPrompt from "../dialogs/PasswordPrompt.svelte";
@@ -140,6 +141,10 @@ export function clone(name: string): void {
   void open(Clone, { name }).then(() => refresh());
 }
 
+export function fingerprintCheck(name: string): void {
+  void open(FingerprintCheck, { name });
+}
+
 export function activity(name: string): void {
   void open(Activity, { name });
 }
@@ -179,6 +184,7 @@ export function menu(name: string, id: string): void {
     warmup: () => warmup([name]),
     clone: () => clone(name),
     activity: () => activity(name),
+    fpcheck: () => fingerprintCheck(name),
     downloads: () => void openDownloads(name),
     encryption: () => encryption(name),
     wireguard: () => void wireguard(name),
