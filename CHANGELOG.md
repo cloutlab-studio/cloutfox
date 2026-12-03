@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.3.1] - 2026-12-03
+
+### Fixed
+- The studio cursor did not appear on Windows. The panel turned it on only when the browser reported a fine pointer, and Qt WebEngine on Windows reports a coarse or touch pointer on many machines, reduced motion included. The cursor now appears with the first mouse move after it is turned on, and reduced motion keeps the pointer while dropping the lagging ring.
+
+### Changed
+- The studio cursor is off by default. This version turns it off once on existing installs too; Settings → Interface turns it back on.
+
 ## [3.3.0] - 2026-12-03
 
 ### Added

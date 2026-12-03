@@ -71,7 +71,9 @@ class Settings:
     sound: bool = True
     sound_volume: int = 60
     motion: str = "system"
-    cursor: bool = True
+    cursor: bool = False
+    # 3.3.1 turned the studio cursor off for every install once; a choice made after that stays.
+    cursor_off_migrated: bool = True
     # Folders whose subtree is collapsed in the panel's folder tree.
     folders_closed: list = field(default_factory=list)
     # Updates: one HTTPS request to GitHub, at most once a day, when allowed.
@@ -105,6 +107,9 @@ class SettingsStore:
                 if isinstance(value, list):
                     value = [v for v in value if isinstance(v, str)]
                 values[key] = value
+        if not isinstance(raw, dict) or not raw.get("cursor_off_migrated"):
+            values["cursor"] = False
+            values["cursor_off_migrated"] = True
         return Settings(**values)
 
     def reset(self) -> None:

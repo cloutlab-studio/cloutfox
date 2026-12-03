@@ -213,6 +213,26 @@ def main() -> int:
             )
             assert overflow <= 0, f"the panel scrolls sideways by {overflow}px at 1180x680"
             page.screenshot(path=str(OUT / "panel-small.png"), full_page=False)
+
+            # The studio cursor is armed by the setting and turns on with the
+            # first mouse move, since Windows reports no fine pointer there.
+            page.mouse.move(500, 300)
+            page.mouse.move(540, 320)
+            state = page.evaluate("document.documentElement.dataset.cursor")
+            assert state == "on", f"the studio cursor stayed {state} after a mouse move"
+            dot = page.locator(".cursor-dot")
+            assert dot.count() == 1, f"studio cursor dots: {dot.count()} (cursor {state})"
+            opacity = dot.evaluate("el => getComputedStyle(el).opacity")
+            assert opacity == "1", f"the studio cursor dot stays hidden (opacity {opacity})"
+
+            # Reduced motion keeps the pointer but drops the lagging ring.
+            page.emulate_media(reduced_motion="reduce")
+            page.wait_for_timeout(100)
+            motion = page.evaluate("document.documentElement.dataset.motion")
+            assert motion == "reduced", f"the panel ignored reduced motion ({motion})"
+            ring = page.locator(".cursor-ring")
+            display = ring.evaluate("el => getComputedStyle(el).display")
+            assert display == "none", f"the studio cursor ring still animates (display {display})"
             browser.close()
     finally:
         server.shutdown()

@@ -2,16 +2,24 @@
   // The site's Brutal cursor: a square dot and a square ring with a hard shadow
   // that lags behind and turns yellow over anything you can press. Only with a
   // mouse, with motion on, and while Settings keep it on (data-cursor="on").
+  //
+  // The setting arms the cursor; the first mouse move turns it on and hides the
+  // native pointer. Windows reports (pointer: fine) as coarse on many machines
+  // with a touchscreen or a touchpad, so a media query cannot be trusted there.
   let dot = $state<HTMLDivElement>();
   let ring = $state<HTMLDivElement>();
-  let on = $state(false);
+  let wanted = $state(false);
   let hover = $state(false);
   let down = $state(false);
   let hidden = $state(true);
 
   $effect(() => {
     const root = document.documentElement;
-    const sync = () => (on = root.dataset.cursor === "on");
+    const sync = () => {
+      const state = root.dataset.cursor;
+      wanted = state === "arming" || state === "on";
+      if (state !== "on") hidden = true;
+    };
     sync();
     const watch = new MutationObserver(sync);
     watch.observe(root, { attributes: true, attributeFilter: ["data-cursor"] });
@@ -34,10 +42,24 @@
       frame = rx === x && ry === y ? 0 : requestAnimationFrame(loop);
     };
     const move = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        if (root.dataset.cursor === "on") root.dataset.cursor = "arming";
+        hidden = true;
+        return;
+      }
+      if (!wanted) return;
+      if (root.dataset.cursor !== "on") root.dataset.cursor = "on";
+      const still = root.dataset.motion === "reduced";
       x = e.clientX;
       y = e.clientY;
-      if (!frame && on) frame = requestAnimationFrame(loop);
+      if (hidden || still) {
+        rx = x;
+        ry = y;
+      }
       hidden = false;
+      if (dot) dot.style.transform = `translate(${x}px, ${y}px)`;
+      if (ring) ring.style.transform = `translate(${rx}px, ${ry}px)`;
+      if (!still && !frame) frame = requestAnimationFrame(loop);
       const target = e.target as Element | null;
       hover = Boolean(target?.closest?.("[data-press], button, a, label"));
     };
@@ -59,28 +81,28 @@
   });
 </script>
 
-{#if on}
-  <div class="ring" class:hover class:down class:hidden bind:this={ring} aria-hidden="true"><span></span></div>
-  <div class="dot" class:hidden bind:this={dot} aria-hidden="true"></div>
+{#if wanted}
+  <div class="cursor-ring" class:hover class:down class:hidden bind:this={ring} aria-hidden="true"><span></span></div>
+  <div class="cursor-dot" class:hidden bind:this={dot} aria-hidden="true"></div>
 {/if}
 
 <style>
-  .dot,
-  .ring {
+  .cursor-dot,
+  .cursor-ring {
     position: fixed;
     top: 0;
     left: 0;
     z-index: 1000;
     pointer-events: none;
   }
-  .dot {
+  .cursor-dot {
     width: 8px;
     height: 8px;
     margin: -4px 0 0 -4px;
     background: var(--t-fg);
     outline: 1.5px solid var(--t-bg);
   }
-  .ring span {
+  .cursor-ring span {
     display: block;
     width: 30px;
     height: 30px;
@@ -92,15 +114,18 @@
       background-color 0.15s linear,
       box-shadow 0.3s var(--t-ease);
   }
-  .ring.hover span {
+  .cursor-ring.hover span {
     background: rgb(255 225 77 / 0.55);
     transform: scale(1.35) rotate(45deg);
   }
-  .ring.down span {
+  .cursor-ring.down span {
     transform: scale(0.8) rotate(45deg);
     box-shadow: 0 0 0 var(--t-fg);
   }
   .hidden {
     opacity: 0;
+  }
+  :root[data-motion="reduced"] .cursor-ring {
+    display: none;
   }
 </style>

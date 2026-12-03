@@ -6,13 +6,20 @@ export function reduced(choice: Settings["motion"]): boolean {
   return choice === "reduced" || (choice === "system" && query.matches);
 }
 
-/** Set data-motion and data-cursor on <html>; CSS and the cursor read them. */
+/**
+ * Set data-motion and data-cursor on <html>; CSS and the cursor read them.
+ *
+ * A cursor that is on waits in "arming": the native pointer stays visible until
+ * a mouse move proves there is one, because Qt WebEngine on Windows reports
+ * (pointer: fine) as coarse on machines with a touchscreen or a touchpad, and
+ * reduced motion (often on in a Windows VM) must not take the pointer away.
+ * Cursor.svelte switches it to "on" with that first move.
+ */
 export function applyMotion(choice: Settings["motion"], cursor: boolean): void {
   const root = document.documentElement;
-  const less = reduced(choice);
-  root.dataset.motion = less ? "reduced" : "full";
-  const fine = window.matchMedia("(pointer: fine)").matches;
-  root.dataset.cursor = cursor && !less && fine ? "on" : "off";
+  root.dataset.motion = reduced(choice) ? "reduced" : "full";
+  if (!cursor) root.dataset.cursor = "off";
+  else if (root.dataset.cursor !== "on") root.dataset.cursor = "arming";
 }
 
 /** Set data-away on <html> while the window is in the background; looping animations read it. */
