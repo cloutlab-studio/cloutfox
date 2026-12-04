@@ -9,6 +9,8 @@ python-dotenv>=1.0.0
 tzdata>=2024.1
 aiohttp>=3.9.0
 fastapi>=0.115.0
+# FastAPI calls OpenTelemetry with positional arguments; 1.46 made them keyword-only.
+opentelemetry-api>=1.44,<1.46
 uvicorn[standard]>=0.30.0
 mcp>=1.2,<2
 cryptography>=44
