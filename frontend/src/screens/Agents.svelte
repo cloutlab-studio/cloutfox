@@ -3,9 +3,11 @@
   import Button from "../components/Button.svelte";
   import Checkbox from "../components/Checkbox.svelte";
   import Icon from "../components/Icon.svelte";
+  import Confirm from "../dialogs/Confirm.svelte";
   import { py, type McpInfo } from "../lib/bridge";
   import { copy } from "../lib/clipboard";
   import { t } from "../lib/i18n.svelte";
+  import { open } from "../lib/overlay.svelte";
   import { play } from "../lib/sound";
   import { toast } from "../lib/toast.svelte";
 
@@ -13,11 +15,35 @@
   let health = $state<{ ok: boolean; error?: string } | null>(null);
   let client = $state("claude-code");
   let realToken = $state(false);
+  let connecting = $state(false);
 
-  const current = $derived(info?.configs.find((c) => c.id === client) ?? info?.configs[0]);
+  const main = $derived(info?.configs.filter((c) => c.group === "main") ?? []);
+  const other = $derived(info?.configs.filter((c) => c.group === "other") ?? []);
+  const current = $derived(
+    info?.configs.find((c) => c.id === client) ?? main[0] ?? other[0],
+  );
+  const canConnect = $derived(
+    Boolean(current?.connect.available && (!info?.has_token || realToken)),
+  );
+  const connectNote = $derived.by(() => {
+    if (!current) return "";
+    if (current.connect.kind === "manual") {
+      return t("mcp_connect_manual", { name: current.name });
+    }
+    if (current.connect.available && info?.has_token && !realToken) {
+      return t("mcp_connect_token_off");
+    }
+    if (!current.connect.available) {
+      return t("mcp_connect_missing", { name: current.name });
+    }
+    return "";
+  });
 
   async function load() {
     info = await py().mcp_info(realToken);
+    if (info && !info.configs.some((c) => c.id === client)) {
+      client = info.configs[0]?.id ?? "";
+    }
   }
 
   onMount(async () => {
@@ -27,6 +53,33 @@
 
   async function copyText(text: string) {
     if (await copy(text)) toast(t("mcp_copied"), "ok");
+  }
+
+  async function connectCurrent() {
+    if (!current || !canConnect || connecting) return;
+    const ok = await open<boolean>(Confirm, {
+      title: t("mcp_connect_confirm_title", { name: current.name }),
+      body: t("mcp_connect_confirm_body", {
+        target: current.connect.target,
+        name: current.name,
+      }),
+      action: t("mcp_connect"),
+      danger: false,
+    });
+    if (!ok) return;
+    connecting = true;
+    try {
+      const result = await py().mcp_connect(current.id);
+      if (result.ok) {
+        toast(t("mcp_connected", { name: current.name }), "ok");
+      } else {
+        toast(t("mcp_connect_failed", { error: result.error ?? "" }), "error");
+      }
+    } catch (error) {
+      toast(t("mcp_connect_failed", { error: String(error) }), "error");
+    } finally {
+      connecting = false;
+    }
   }
 </script>
 
@@ -47,28 +100,62 @@
   <div class="steps">
     <article class="step" style:animation-delay="60ms">
       <h2 class="label"><span class="n">1</span>{t("mcp_pick_client").replace(/^1\.\s*/, "")}</h2>
-      <div class="clients">
-        {#each info?.configs ?? [] as c (c.id)}
-          <button
-            type="button"
-            class:on={c.id === client}
-            data-press
-            onclick={() => {
-              client = c.id;
-              play("toggle");
-            }}>{c.name}</button
-          >
-        {/each}
+      <div class="group">
+        <p class="group-label">{t("mcp_main_group")}</p>
+        <div class="clients">
+          {#each main as c (c.id)}
+            <button
+              type="button"
+              class:on={c.id === client}
+              data-press
+              onclick={() => {
+                client = c.id;
+                play("toggle");
+              }}>{c.name}</button
+            >
+          {/each}
+        </div>
+      </div>
+      <div class="group">
+        <p class="group-label">{t("mcp_other_group")}</p>
+        <div class="clients">
+          {#each other as c (c.id)}
+            <button
+              type="button"
+              class:on={c.id === client}
+              data-press
+              onclick={() => {
+                client = c.id;
+                play("toggle");
+              }}>{c.name}</button
+            >
+          {/each}
+        </div>
       </div>
     </article>
 
     <article class="step" style:animation-delay="140ms">
-      <h2 class="label"><span class="n">2</span>{t("mcp_paste_into", { where: current?.where ?? "" }).replace(/^2\.\s*/, "")}</h2>
+      <h2 class="label">
+        <span class="n">2</span>
+        <span class="grow">{t("mcp_paste_into", { where: current?.where ?? "" }).replace(/^2\.\s*/, "")}</span>
+        {#if current?.connect.available}
+          <Button
+            variant="accent"
+            size="sm"
+            icon="bolt"
+            disabled={!canConnect || connecting}
+            busy={connecting}
+            onclick={connectCurrent}>{t("mcp_connect")}</Button
+          >
+        {/if}
+      </h2>
       <div class="code">
         <pre class="mono selectable">{current?.code ?? ""}</pre>
         <Button variant="accent" size="sm" icon="copy" onclick={() => copyText(current?.code ?? "")}>{t("mcp_copy")}</Button>
       </div>
-      {#if current?.id === "claude-desktop"}<p class="note">{t("mcp_desktop_note")}</p>{/if}
+      {#if current?.note}<p class="note">{t(current.note)}</p>{/if}
+      <p class="note dim">{t("mcp_merge_note")}</p>
+      {#if connectNote}<p class="note">{connectNote}</p>{/if}
       {#if info?.has_token}
         <Checkbox bind:checked={realToken} label={t("mcp_show_token")} onchange={load} />
       {/if}
@@ -143,10 +230,17 @@
   }
   h2 {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     margin: 0;
     font-size: 12px;
+  }
+  .grow {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-transform: none;
   }
   .n {
     display: grid;
@@ -157,6 +251,17 @@
     border: 2px solid var(--t-line);
     font: 900 16px var(--font-display);
     transform: rotate(-6deg);
+  }
+  .group {
+    display: grid;
+    gap: 10px;
+  }
+  .group-label {
+    margin: 0;
+    font: 600 10.5px var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--dim);
   }
   .clients {
     display: flex;

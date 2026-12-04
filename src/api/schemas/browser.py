@@ -55,7 +55,10 @@ class ActivityResponse(BaseModel):
 
 
 class HumanRequestBody(BaseModel):
-    reason: str = Field(description="What the person should do, e.g. 'solve the captcha'")
+    reason: str = Field(
+        max_length=2000,
+        description="What the person should do, e.g. 'solve the captcha'",
+    )
 
 
 class HumanRequestResponse(BaseModel):

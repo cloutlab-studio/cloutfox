@@ -1,10 +1,12 @@
 import json
+import os
 import zipfile
 
 import pytest
 
+from src.models.profile import Profile
 from src.services.browser.launcher import BrowserLauncher, ProfileBusyError, _LaunchResult
-from src.services.profile.transfer import import_from_zip
+from src.services.profile.transfer import export_to_zip, import_from_zip
 
 
 def _archive(path, name, files):
@@ -48,3 +50,27 @@ def test_launch_result_settles_once():
     r.settle(True)
     r.settle(False, "late failure")
     assert r.ok is True and r.error is None
+
+
+def test_import_rejects_a_huge_profile_json(tmp_path):
+    path = tmp_path / "huge.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("profile.json", "x" * (2 * 1024 * 1024))
+    ok, message = import_from_zip(str(path), str(tmp_path / "data"))
+    assert not ok and "too large" in message
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks need special rights on Windows")
+def test_export_skips_symlinks_in_profile_data(tmp_path):
+    data = tmp_path / "data" / "good"
+    data.mkdir(parents=True)
+    (data / "cookies.txt").write_text("ok")
+    (data / "lock").symlink_to("127.0.0.1:+4242")
+    out = tmp_path / "out"
+    out.mkdir()
+    ok, path = export_to_zip(Profile(name="good"), str(data), str(out))
+    assert ok is True
+    with zipfile.ZipFile(path) as archive:
+        names = archive.namelist()
+    assert "data/cookies.txt" in names
+    assert "data/lock" not in names

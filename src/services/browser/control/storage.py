@@ -92,6 +92,9 @@ class StorageMixin:
             raise ControlError("Give items to set, keys to remove or clear=true")
         if not all(isinstance(k, str) and isinstance(v, str) for k, v in items.items()):
             raise ControlError("items must map text keys to text values")
+        size = sum(len(k) + len(v) for k, v in items.items()) + sum(len(k) for k in remove)
+        if size > MAX_STORAGE_CHARS:
+            raise ControlError(f"localStorage values are limited to {MAX_STORAGE_CHARS} characters")
         page = await self._page()
         origin = _origin(page.url)
         if not origin:

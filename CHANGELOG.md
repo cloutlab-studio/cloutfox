@@ -1,5 +1,26 @@
 # Changelog
 
+## [3.4.0] - 2026-12-04
+
+### Added
+- The AI agents page now has Claude Code, Codex, Gemini CLI and OpenCode in the main group, and Cursor, VS Code and Copilot, Claude Desktop, Cline, Roo Code, Kilo Code, Kiro, Zed, Windsurf and Devin, Qwen Code, Amp and LM Studio under Other agents.
+- Connect on the AI agents page writes the client's config (Codex TOML, JSON for the rest) or runs its own `mcp add` command (Claude Code, OpenCode, Kilo Code). A confirmation names the file or command, an existing file gets a `.cloutfox.bak` backup, writes are atomic and checked before saving, and nothing is written outside the home folder. The REST API and MCP stay read-only.
+
+### Changed
+- The Claude Code snippet uses `--scope user`, so one command connects CloutFox for every project.
+- The VS Code snippet moved to `~/.copilot/mcp-config.json` with the `mcpServers` key, shared with Copilot CLI. VS Code 1.146+ reads it; the older `.vscode/mcp.json` with `servers` is deprecated.
+- OpenCode uses `mcp.servers` and `oauth: false`, as OpenCode 2.x expects.
+
+### Security
+- The panel window pins the origin of its own page: a page on another local port can no longer load next to the bridge. The token-less API rejects cross-site requests (`Sec-Fetch-Site`), so a website cannot start browsers or export cookies through a GET.
+- A profile's IP change link is called only on public hosts, without redirects and without a proxy from the environment: it can no longer reach this machine or the local network.
+- Encrypted streams bound every chunk, Argon2id parameters are bounded, and a damaged `vault.json` or `profile_keys.json` no longer crashes unlocking. Downloads and logs are created owner-only; downloads check free space and refuse files over 256 MB after saving.
+- Profile ZIP import bounds `profile.json`, skips symlinks when exporting, and extension folders with symlinks are refused. Self-destruct deletes symlinks instead of shredding their targets. Wireproxy, Chrome engine and update downloads have size limits.
+
+### Fixed
+- `request_human` keeps at most 50 pending requests and 200 answers, and the per-profile agent log is capped at 2 MB with old entries dropped. Daily app logs are pruned after 14 days.
+- Cookie import, export/import paths, human request reasons and localStorage writes have size limits.
+
 ## [3.3.1] - 2026-12-03
 
 ### Fixed

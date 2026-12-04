@@ -15,6 +15,7 @@ from typing import Any
 
 from ...core.config import API_TOKEN
 from ...core.strings import STRINGS, current_language, get_string, set_language
+from ...services import mcp_connect as mcp_connect_service
 from ...services import mcp_setup
 from ...services.browser import (
     extensions,
@@ -202,10 +203,30 @@ class SettingsMixin:
             token = API_TOKEN if real_token else mcp_setup.TOKEN_PLACEHOLDER
         configs = mcp_setup.build_configs(MCP_URL, token, local=True, api_url=API_URL)
         dicts = mcp_setup.as_dicts(configs)
+        connect = mcp_connect_service.info()
         for config in dicts:
+            config["connect"] = connect.get(
+                config["id"],
+                {"available": False, "kind": "manual", "target": ""},
+            )
             if config["where"] == mcp_setup.WHERE_TERMINAL:
                 config["where"] = get_string("mcp_where_terminal")
         return {"url": MCP_URL, "has_token": bool(API_TOKEN), "configs": dicts}
+
+    def mcp_connect(self, client_id: str) -> dict:
+        result = mcp_connect_service.connect(
+            str(client_id),
+            MCP_URL,
+            API_URL,
+            API_TOKEN or None,
+        )
+        name = result.get("name") or str(client_id)
+        if result.get("ok"):
+            self._log(get_string("mcp_connected_log", name=name))
+        else:
+            error = str(result.get("error", "")).replace("{", "(").replace("}", ")")
+            self._log(get_string("mcp_connect_failed_log", name=name, error=error))
+        return result
 
     def mcp_health(self) -> dict:
         try:

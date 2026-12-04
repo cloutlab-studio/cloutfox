@@ -92,6 +92,9 @@ class SecurityService:
 
 def shred(path: pathlib.Path) -> None:
     """Overwrite a file with random bytes in 1 MiB steps (backups run to gigabytes), then delete it."""
+    if path.is_symlink():
+        path.unlink(missing_ok=True)
+        return
     size = path.stat().st_size
     with path.open("r+b") as f:
         while f.tell() < size:

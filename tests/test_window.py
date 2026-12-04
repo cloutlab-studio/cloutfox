@@ -133,7 +133,8 @@ def test_qt_app_outlives_the_call(monkeypatch):
     assert app.desktopFileName() == window.APP_ID
 
 
-def test_panel_url_allows_only_the_panel_server():
+def test_panel_url_allows_only_the_panel_server(monkeypatch):
+    monkeypatch.setattr(window, "_PANEL_ORIGIN", None)
     assert window.panel_url("http://127.0.0.1:41234/index.html")
     assert window.panel_url("about:blank")
     for url in (
@@ -146,6 +147,14 @@ def test_panel_url_allows_only_the_panel_server():
         "http://[::1",
     ):
         assert not window.panel_url(url), url
+
+
+def test_panel_url_pins_the_origin_after_the_first_load():
+    origin = "http://127.0.0.1:41234"
+    assert window.panel_url(f"{origin}/index.html", origin=origin)
+    assert not window.panel_url("http://127.0.0.1:41235/index.html", origin=origin)
+    assert not window.panel_url("https://127.0.0.1:41234/index.html", origin=origin)
+    assert not window.panel_url(f"{origin}/other.html", origin=origin)
 
 
 def test_navigation_guard_refuses_foreign_pages_before_they_load(monkeypatch):

@@ -14,6 +14,7 @@ from the profile's own password, or by both (password inside, master outside).
 
 from __future__ import annotations
 
+import binascii
 import contextlib
 import getpass
 import hashlib
@@ -128,9 +129,13 @@ class ProfileData:
 
     def _key_table(self) -> dict:
         try:
-            return json.loads(self.keys_file.read_text(encoding="utf-8"))
+            table = json.loads(self.keys_file.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return {}
+        except (OSError, ValueError) as e:
+            logger.warning("Could not read %s: %s", self.keys_file, e)
+            return {}
+        return table if isinstance(table, dict) else {}
 
     def _save_key_table(self, table: dict) -> None:
         self.keys_file.parent.mkdir(parents=True, exist_ok=True)
@@ -185,7 +190,14 @@ class ProfileData:
             return False
         try:
             key = self._unwrap(entry, password)
-        except (crypto.DecryptError, ProfileLocked):
+        except (
+            crypto.DecryptError,
+            ProfileLocked,
+            KeyError,
+            TypeError,
+            ValueError,
+            binascii.Error,
+        ):
             return False
         with self._lock:
             self._keys[name] = key

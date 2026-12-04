@@ -20,7 +20,7 @@ Brutal 2.0: the Brutal universe of cloutlab.studio, tuned for a tool people use 
 - Easing is the site's spring `--t-ease` (`cubic-bezier(.34,1.56,.64,1)`), `--t-dur` 0.38s; `--t-ease-out` for things that only fade in.
 - Buttons lift on hover (shadow grows) and press flat into their shadow on click.
 - Rows cascade in on load and on a new filter or search (only the first ~18 wait). Page titles drop in letter by letter. The live stamp lands with a spring; a failure shakes once.
-- `data-motion="reduced"` on `<html>` (system setting or Settings → Interface) cuts every animation and transition to nothing. The custom cursor then turns off too.
+- `data-motion="reduced"` on `<html>` (system setting or Settings → Interface) cuts every animation and transition to nothing. The studio cursor keeps its dot and drops the lagging ring.
 - Looping animations change only `transform` or `opacity` and read `--loops` (paused while the window is in the background). A loop on any other property (`outline-offset`, `background-position`, colours) redraws the page every frame: it costs CPU, and in Qt WebEngine each frame's garbage stays in Blink's heap until `lib/gc.ts` collects it. To move a pattern, put it on a pseudo-element one period wider and translate it by a period.
 
 ## Sound
@@ -31,4 +31,4 @@ Brutal 2.0: the Brutal universe of cloutlab.studio, tuned for a tool people use 
 
 ## Cursor
 
-The studio cursor: a square dot and a lagging square ring with a hard shadow that turns yellow over anything pressable (`[data-press]`, buttons, labels). Only with a mouse, with motion on, and while Settings keep it on. Text fields keep the text caret.
+The studio cursor: a square dot and a lagging square ring with a hard shadow that turns yellow over anything pressable (`[data-press]`, buttons, labels). Off by default; only with a mouse, and while Settings keep it on. Text fields keep the text caret.

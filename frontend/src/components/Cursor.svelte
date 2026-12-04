@@ -1,7 +1,8 @@
 <script lang="ts">
   // The site's Brutal cursor: a square dot and a square ring with a hard shadow
   // that lags behind and turns yellow over anything you can press. Only with a
-  // mouse, with motion on, and while Settings keep it on (data-cursor="on").
+  // mouse and while Settings keep it on (data-cursor="on"); reduced motion keeps
+  // the dot and drops the ring, so the pointer never animates.
   //
   // The setting arms the cursor; the first mouse move turns it on and hides the
   // native pointer. Windows reports (pointer: fine) as coarse on many machines

@@ -85,6 +85,10 @@ def _guarded_client():
         ({"Host": "127.0.0.1.evil.com"}, 403),
         ({"Host": "127.0.0.1:8000", "Origin": "https://evil.example.com"}, 403),  # CSRF
         ({"Host": "127.0.0.1:8000", "Origin": "null"}, 403),  # sandboxed iframe / file page
+        ({"Host": "127.0.0.1:8000", "Sec-Fetch-Site": "cross-site"}, 403),
+        ({"Host": "127.0.0.1:8000", "Sec-Fetch-Site": "same-site"}, 403),
+        ({"Host": "127.0.0.1:8000", "Sec-Fetch-Site": "same-origin"}, 200),
+        ({"Host": "127.0.0.1:8000", "Sec-Fetch-Site": "none"}, 200),
     ],
 )
 def test_local_only_guard(headers, status):

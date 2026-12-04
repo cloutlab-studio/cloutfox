@@ -87,7 +87,7 @@ class DataDirResponse(BaseModel):
 
 
 class ExportRequest(BaseModel):
-    export_dir: str
+    export_dir: str = Field(max_length=4096)
     include_data: bool = True
 
 
@@ -98,7 +98,7 @@ class ExportResponse(BaseModel):
 
 
 class ImportRequest(BaseModel):
-    zip_path: str
+    zip_path: str = Field(max_length=4096)
     overwrite: bool = False
 
 
@@ -111,7 +111,7 @@ class ImportResponse(BaseModel):
 class CookieImportRequest(BaseModel):
     """Cookies as JSON (Cookie-Editor / EditThisCookie / Playwright) or Netscape text."""
 
-    content: str
+    content: str = Field(max_length=10_000_000)
 
 
 class CookieImportResponse(BaseModel):

@@ -39,6 +39,7 @@ API = "https://api.github.com/repos/cloutlab-studio/cloutfox/releases/latest"
 PAGE_PREFIX = "https://github.com/cloutlab-studio/cloutfox/releases/"
 TIMEOUT = 8
 MAX_BYTES = 64 * 1024
+MAX_DOWNLOAD_BYTES = 2 * 1024**3
 
 
 class UpdateError(Exception):
@@ -258,12 +259,16 @@ def _download(url: str, dest: pathlib.Path, say=None) -> str:
         dest.open("wb") as out,
     ):
         total = int(response.headers.get("Content-Length") or 0)
+        if total > MAX_DOWNLOAD_BYTES:
+            raise UpdateError("the release file is larger than expected")
         done = 0
         step = 0
         while chunk := response.read(CHUNK):
             out.write(chunk)
             digest.update(chunk)
             done += len(chunk)
+            if done > MAX_DOWNLOAD_BYTES:
+                raise UpdateError("the release file is larger than expected")
             if say and total and done * 10 // total > step:
                 step = done * 10 // total
                 say(f"{step * 10}%")
@@ -283,6 +288,9 @@ def download(target: Plan, release: Release, say=lambda message: None) -> pathli
     say(target.asset)
     try:
         actual = _download(f"{base}/{target.asset}", file, say)
+    except UpdateError:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
     except (urllib.error.URLError, OSError) as e:
         shutil.rmtree(folder, ignore_errors=True)
         raise UpdateError(str(getattr(e, "reason", e))) from e

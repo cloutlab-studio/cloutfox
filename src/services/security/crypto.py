@@ -10,6 +10,7 @@ the stream cut short without detection.
 from __future__ import annotations
 
 import base64
+import binascii
 import io
 import json
 import os
@@ -37,7 +38,7 @@ def b64(data: bytes) -> str:
 
 
 def unb64(text: str) -> bytes:
-    return base64.b64decode(text)
+    return base64.b64decode(text, validate=True)
 
 
 def new_key() -> bytes:
@@ -50,15 +51,26 @@ def new_kdf() -> dict:
 
 def derive(secret: str | bytes, kdf: dict) -> bytes:
     """A 32-byte key from a password (or any secret) with the stored Argon2id parameters."""
-    if kdf.get("alg") != "argon2id":
-        raise DecryptError(f"unknown key derivation: {kdf.get('alg')}")
+    if not isinstance(kdf, dict) or kdf.get("alg") != "argon2id":
+        raise DecryptError("unknown key derivation")
+    try:
+        salt = unb64(str(kdf["salt"]))
+        iterations = int(kdf["t"])
+        lanes = int(kdf["p"])
+        memory = int(kdf["m"])
+    except (KeyError, TypeError, ValueError, binascii.Error) as e:
+        raise DecryptError("bad key derivation parameters") from e
+    if not (8 <= len(salt) <= 64):
+        raise DecryptError("bad key derivation salt")
+    if not (1 <= iterations <= 10 and 8 <= memory <= 1_048_576 and 1 <= lanes <= 16):
+        raise DecryptError("bad key derivation parameters")
     raw = secret.encode() if isinstance(secret, str) else secret
     return Argon2id(
-        salt=unb64(kdf["salt"]),
+        salt=salt,
         length=KEY_LEN,
-        iterations=int(kdf["t"]),
-        lanes=int(kdf["p"]),
-        memory_cost=int(kdf["m"]),
+        iterations=iterations,
+        lanes=lanes,
+        memory_cost=memory,
     ).derive(raw)
 
 
@@ -121,14 +133,20 @@ def read_header(src: BinaryIO, magic: bytes) -> dict:
     """The stream's header; `src` is left at the first chunk."""
     if src.read(len(magic)) != magic:
         raise DecryptError("not an encrypted CloutFox file")
-    (length,) = struct.unpack(">I", src.read(4))
+    size = src.read(4)
+    if len(size) < 4:
+        raise DecryptError("damaged header")
+    (length,) = struct.unpack(">I", size)
     if length > 1 << 16:
         raise DecryptError("damaged header")
     raw = src.read(length)
     try:
-        return json.loads(raw)
+        header = json.loads(raw)
     except ValueError as e:
         raise DecryptError("damaged header") from e
+    if not isinstance(header, dict):
+        raise DecryptError("damaged header")
+    return header
 
 
 class StreamReader(io.RawIOBase):
@@ -137,7 +155,12 @@ class StreamReader(io.RawIOBase):
     def __init__(self, src: BinaryIO, key: bytes, magic: bytes, header: dict) -> None:
         super().__init__()
         self._src, self._aes, self._magic = src, AESGCM(key), magic
-        self._prefix = unb64(header["prefix"])
+        try:
+            self._prefix = unb64(header["prefix"])
+        except (KeyError, TypeError, ValueError, binascii.Error) as e:
+            raise DecryptError("damaged header") from e
+        if len(self._prefix) != 8:
+            raise DecryptError("damaged header")
         self._buf = b""
         self._index = 0
         self._done = False
@@ -150,6 +173,8 @@ class StreamReader(io.RawIOBase):
         if len(size) < 4:
             raise DecryptError("encrypted data is cut short")
         (length,) = struct.unpack(">I", size)
+        if length > CHUNK + 64:
+            raise DecryptError("damaged chunk")
         sealed = self._src.read(length)
         nonce = self._prefix + struct.pack(">I", self._index)
         for last in (False, True):

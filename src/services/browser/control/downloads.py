@@ -56,8 +56,16 @@ class DownloadsMixin:
         try:
             path = _reserve(self._downloads_dir, entry["name"])
             await download.save_as(path)
+            size = os.path.getsize(path)
+            if size > MAX_DOWNLOAD_BYTES:
+                os.remove(path)
+                entry.update(
+                    state="failed",
+                    error=f"larger than {MAX_DOWNLOAD_BYTES // 1024 // 1024} MB",
+                )
+                return entry
             entry.update(state="done", path=path, name=os.path.basename(path))
-            entry["size"] = os.path.getsize(path)
+            entry["size"] = size
         except Exception as e:
             if path and os.path.exists(path) and os.path.getsize(path) == 0:
                 os.remove(path)
@@ -108,6 +116,9 @@ class DownloadsMixin:
             if response is None:
                 raise ControlError("The page gave no response")
             content_type = response.headers.get("content-type", "")
+            length = response.headers.get("content-length", "")
+            if length.isdigit() and int(length) > MAX_DOWNLOAD_BYTES:
+                raise ControlError(f"Larger than {MAX_DOWNLOAD_BYTES // 1024 // 1024} MB")
             body = await response.body()
             if len(body) > MAX_DOWNLOAD_BYTES:
                 raise ControlError(f"Larger than {MAX_DOWNLOAD_BYTES // 1024 // 1024} MB")

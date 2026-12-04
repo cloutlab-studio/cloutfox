@@ -7,8 +7,9 @@ from fastapi.testclient import TestClient
 
 from src.api.app import create_app
 from src.core.container import Container
+from src.services.agent import activity
 from src.services.agent.activity import ActivityLog, summarize
-from src.services.agent.human import HumanRequests
+from src.services.agent.human import MAX_PENDING, HumanRequests
 from src.services.browser import launcher as launcher_mod
 from src.services.profile.manager import TEMP_PREFIX, ProfileManager
 
@@ -69,6 +70,16 @@ def test_activity_log_persists_next_to_the_profile(tmp_path):
     assert [e["action"] for e in log.entries("p")] == ["navigate", "type"]
     assert "secret" not in (tmp_path / "agent_actions.jsonl").read_text()
     assert [e["ok"] for e in ActivityLog(lambda n: tmp_path).entries("p")] == [True, False]
+
+
+def test_activity_log_keeps_the_file_small(tmp_path, monkeypatch):
+    monkeypatch.setattr(activity, "MAX_LOG_BYTES", 2000)
+    log = ActivityLog(lambda name: tmp_path)
+    for i in range(100):
+        log.record("p", "navigate", {"url": f"https://example.com/{i}"}, True, None)
+    path = tmp_path / "agent_actions.jsonl"
+    assert path.stat().st_size <= 2500
+    assert log.entries("p", 100)[-1]["params"]["url"].endswith("/99")
 
 
 def test_human_request_wait_and_answer():
@@ -138,6 +149,14 @@ def test_api_activity_and_broadcast(app):
         ).status_code
         == 404
     )
+
+
+def test_human_requests_are_capped():
+    human = HumanRequests()
+    requests = [human.ask("p", f"reason {i}") for i in range(MAX_PENDING + 1)]
+    assert human.get(requests[0].id).status == "declined"
+    assert len(human.pending()) == MAX_PENDING
+    assert human.pending()[-1].id == requests[-1].id
 
 
 def test_api_human_request_round_trip(app):

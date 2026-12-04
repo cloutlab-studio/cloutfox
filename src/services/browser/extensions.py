@@ -9,6 +9,7 @@ only in profiles of the engine it was made for (`engine_of`).
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -127,6 +128,10 @@ def install(source: str) -> str:
         if src.is_dir():
             if _manifest(src) is None:
                 raise ExtensionError("no manifest.json in this folder")
+            for folder, dirs, files in os.walk(src):
+                for name in (*dirs, *files):
+                    if os.path.islink(os.path.join(folder, name)):
+                        raise ExtensionError("an extension folder must not contain symlinks")
             shutil.copytree(src, target)
         else:
             with zipfile.ZipFile(src) as archive:

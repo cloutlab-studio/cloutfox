@@ -57,9 +57,10 @@ ROW = {
 }
 
 
-def page_script() -> str:
+def page_script(language: str = "en", version: str = "e2e", cursor: bool = True) -> str:
     """A fake bridge in front of the page: the panel's own screens, no Python."""
     from src.core.strings import STRINGS
+    from src.services import mcp_setup
 
     rows = []
     for i in range(1, 25):
@@ -81,11 +82,11 @@ def page_script() -> str:
         "last_backup": "",
         "warmup_sites": ["example.com"],
         "warmup_count": 10,
-        "language": "en",
+        "language": language,
         "sound": True,
         "sound_volume": 60,
         "motion": "system",
-        "cursor": True,
+        "cursor": cursor,
         "auto_update_check": True,
         "update_asked": True,
         "update_skipped": "",
@@ -101,12 +102,40 @@ def page_script() -> str:
     }
     boot = {
         "locked": False,
-        "language": "en",
-        "strings": STRINGS["en"],
+        "language": language,
+        "strings": STRINGS[language],
         "settings": settings,
-        "version": "e2e",
+        "version": version,
         "platform": "linux",
         "panel_restarts": 0,
+    }
+    configs = mcp_setup.as_dicts(
+        mcp_setup.build_configs(
+            "http://127.0.0.1:8000/mcp",
+            None,
+            local=True,
+            api_url="http://127.0.0.1:8000",
+        )
+    )
+    commands = {"claude-code": "claude", "opencode": "opencode", "kilo": "kilo"}
+    for config in configs:
+        if config["id"] in ("roo", "zed", "lmstudio"):
+            connect = {"available": False, "kind": "manual", "target": ""}
+        elif config["id"] in commands:
+            connect = {
+                "available": True,
+                "kind": "command",
+                "target": commands[config["id"]],
+            }
+        else:
+            connect = {"available": True, "kind": "file", "target": config["where"]}
+        config["connect"] = connect
+        if config["id"] == "claude-code":
+            config["where"] = "terminal"
+    mcp = {
+        "url": "http://127.0.0.1:8000/mcp",
+        "has_token": False,
+        "configs": configs,
     }
     return f"""
 const state = {{
@@ -114,6 +143,7 @@ const state = {{
   rows: {json.dumps(rows, ensure_ascii=False)},
   options: {json.dumps(options, ensure_ascii=False)},
   settings: {json.dumps(settings, ensure_ascii=False)},
+  mcp: {json.dumps(mcp, ensure_ascii=False)},
   update: {{available: true, current: "3.1.1", latest: "9.9.9", url: "https://example.com/", skipped: false}}
 }};
 const api = {{
@@ -125,6 +155,9 @@ const api = {{
   log_history: async () => [{{id: 1, at: "10:00:00", text: "e2e"}}],
   options: async () => state.options,
   settings: async () => state.settings,
+  mcp_info: async () => state.mcp,
+  mcp_health: async () => ({{ok: true}}),
+  mcp_connect: async (id) => ({{ok: true, name: id}}),
   set_language: async (code) => ({{language: code, strings: state.boot.strings}})
 }};
 // An unlisted call answers {{}} so a new panel call cannot turn this into a
@@ -205,9 +238,30 @@ def main() -> int:
             page.wait_for_selector(".palette, [role=dialog]", timeout=5_000)
             page.keyboard.press("Escape")
 
-            # The window's minimum size: the narrow layout must not scroll sideways.
+            # AI agents: the main four, the rest under Other agents, and Connect.
+            page.locator(".pages button", has_text="AI agents").click()
+            page.wait_for_selector("text=Codex", timeout=10_000)
+            for name in ("Claude Code", "Gemini CLI", "OpenCode", "Cursor", "Zed"):
+                assert page.locator("text=" + name).count() >= 1, f"no {name} button"
+            assert page.locator("text=Other agents").count() >= 1, "no Other agents group"
+            page.locator(".clients button", has_text="Zed").click()
+            assert page.locator("text=Zed keeps its MCP settings").count() >= 1
+            page.locator(".clients button", has_text="Cursor").click()
+            page.get_by_role("button", name="Connect", exact=True).first.click()
+            page.locator(".sheet").get_by_role("button", name="Connect", exact=True).click()
+            page.wait_for_selector("text=Cursor connected.", timeout=5_000)
+
+            # The window's minimum size: neither screen may scroll sideways.
             page.set_viewport_size({"width": 1180, "height": 680})
             page.wait_for_timeout(600)
+            overflow = page.evaluate(
+                "() => { const el = document.querySelector('.page'); return el.scrollWidth - el.clientWidth; }"
+            )
+            assert overflow <= 0, f"the agents page scrolls sideways by {overflow}px"
+            page.screenshot(path=str(OUT / "agents-small.png"), full_page=False)
+
+            page.locator(".pages button", has_text="Profiles").click()
+            page.wait_for_selector("text=e2e-profile-01", timeout=10_000)
             overflow = page.evaluate(
                 "document.documentElement.scrollWidth - document.documentElement.clientWidth"
             )

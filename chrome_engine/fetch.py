@@ -198,10 +198,13 @@ def download(asset: Asset, dest: Path, progress: Progress | None = None) -> None
     try:
         with urllib.request.urlopen(request, timeout=60) as resp, open(dest, "wb") as out:
             total = int(resp.headers.get("Content-Length") or asset.size)
+            limit = asset.size + (8 << 20)
             while chunk := resp.read(_CHUNK):
                 out.write(chunk)
                 digest.update(chunk)
                 done += len(chunk)
+                if done > limit:
+                    raise FetchError(f"Download is larger than expected: {asset.url}")
                 if progress:
                     progress(done, total)
     except OSError as e:

@@ -1,6 +1,7 @@
 """Settings, shared extensions, the geo guard and backups."""
 
 import json
+import os
 import zipfile
 from datetime import datetime, timedelta
 
@@ -84,6 +85,18 @@ def test_install_from_a_folder_and_localised_names(workdir):
     assert extensions.available() == [
         {"id": ext_id, "name": ext_id, "version": "3", "engine": "chrome"}
     ]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks need special rights on Windows")
+def test_install_refuses_symlinks_in_a_folder(workdir):
+    src = workdir / "unpacked-link"
+    src.mkdir()
+    (src / "manifest.json").write_text(json.dumps({"name": "Link", "version": "1"}))
+    (workdir / "secret.txt").write_text("secret")
+    (src / "leak.txt").symlink_to(workdir / "secret.txt")
+    with pytest.raises(extensions.ExtensionError, match="symlink"):
+        extensions.install(str(src))
+    assert extensions.available() == []
 
 
 def test_install_refuses_unsafe_or_empty_archives(workdir):

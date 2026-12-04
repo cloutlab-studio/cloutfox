@@ -240,15 +240,23 @@ def _before_show(bridge, sender: _PageSender) -> list[Callable]:
     return [allow_sound, reload_on_crash, watch_panel, attach]
 
 
-def panel_url(url: str) -> bool:
+_PANEL_ORIGIN: str | None = None
+
+
+def panel_url(url: str, origin: str | None = None) -> bool:
     """Only the panel's own server may fill the window: it holds the bridge."""
     if url == "about:blank":
         return True
+    origin = _PANEL_ORIGIN if origin is None else origin
     try:
         parts = urlsplit(url)
-        return parts.scheme == "http" and parts.hostname == "127.0.0.1"
     except ValueError:
         return False
+    if parts.scheme != "http" or parts.hostname != "127.0.0.1":
+        return False
+    if origin is None:
+        return parts.path.endswith("/index.html")
+    return f"{parts.scheme}://{parts.netloc}" == origin and parts.path.endswith("/index.html")
 
 
 def _guard_navigation() -> None:
@@ -339,10 +347,15 @@ class Window:
 
         def stay_home() -> None:
             # Only the panel may run in this window: it holds the bridge.
+            global _PANEL_ORIGIN
             url = window.get_current_url() or ""
             if not url.startswith("http://127.0.0.1:") or "/index.html" not in url:
                 logger.warning("The window left the panel (%s); going back", url)
                 window.load_url(str(index))
+                return
+            if _PANEL_ORIGIN is None:
+                parts = urlsplit(url)
+                _PANEL_ORIGIN = f"{parts.scheme}://{parts.netloc}"
 
         window.events.loaded += stay_home
         window.events.closed += pump.stop

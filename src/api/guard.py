@@ -54,11 +54,15 @@ class LocalOnlyGuard:
         headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope["headers"]}
         origin = headers.get("origin")
         reason = None
+        fetch_site = headers.get("sec-fetch-site", "").lower()
         if not is_loopback_host_header(headers.get("host", "")):
             reason = "Host header is not a loopback address"
         elif origin is not None and not is_loopback_origin(origin):
             # Includes Origin: null (sandboxed iframes, file:// pages).
             reason = "Cross-origin requests are not allowed"
+        elif fetch_site and fetch_site not in ("same-origin", "none"):
+            # A cross-site image or form GET must not start a browser or export cookies.
+            reason = "Cross-site requests are not allowed"
         if reason:
             await JSONResponse({"detail": reason}, status_code=403)(scope, receive, send)
             return

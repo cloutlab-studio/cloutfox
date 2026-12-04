@@ -16,6 +16,7 @@ from .codec import profile_from_dict
 
 MAX_IMPORT_BYTES = 32 * 1024**3
 MAX_IMPORT_FILES = 200_000
+MAX_META_BYTES = 1024 * 1024
 
 logger = get_logger("profile.transfer")
 
@@ -39,6 +40,8 @@ def export_to_zip(
                 for root, _dirs, files in os.walk(profile_data_dir):
                     for file in files:
                         file_path = os.path.join(root, file)
+                        if os.path.islink(file_path):
+                            continue
                         arcname = os.path.join(
                             "data",
                             os.path.relpath(file_path, profile_data_dir),
@@ -63,7 +66,10 @@ def read_profile_meta(zip_path: str) -> dict | None:
     """profile.json of an archive without extracting anything, or None if unreadable."""
     try:
         with zipfile.ZipFile(zip_path, "r") as zipf:
-            return json.loads(zipf.read("profile.json"))
+            info = zipf.getinfo("profile.json")
+            if info.file_size > MAX_META_BYTES:
+                return None
+            return json.loads(zipf.read(info))
     except (OSError, KeyError, ValueError, zipfile.BadZipFile):
         return None
 
@@ -81,8 +87,11 @@ def import_from_zip(
         with zipfile.ZipFile(zip_path, "r") as zipf:
             if "profile.json" not in zipf.namelist():
                 return False, "Invalid profile archive (missing profile.json)"
+            info = zipf.getinfo("profile.json")
+            if info.file_size > MAX_META_BYTES:
+                return False, "Invalid profile archive (profile.json is too large)"
 
-            profile_data = json.loads(zipf.read("profile.json"))
+            profile_data = json.loads(zipf.read(info))
             name = profile_data.get("name")
 
             if not name:

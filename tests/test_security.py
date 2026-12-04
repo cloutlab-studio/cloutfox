@@ -325,3 +325,44 @@ def test_a_failed_pack_keeps_the_unpacked_copy(env, monkeypatch):
     assert work.exists() and (work / profile_data._OPEN_MARKER).exists()
     monkeypatch.setattr(data, "_pack", real)
     assert (data.acquire("p") / "storage" / "x.txt").read_text() == "session"
+
+
+def test_stream_rejects_a_huge_chunk_length():
+    key = crypto.new_key()
+    blob = bytearray(_stream(b"x" * 10, key))
+    src = io.BytesIO(bytes(blob))
+    crypto.read_header(src, b"TEST\n")
+    at = src.tell()
+    blob[at : at + 4] = b"\xff\xff\xff\xff"
+    with pytest.raises(crypto.DecryptError):
+        _read(bytes(blob), key)
+
+
+def test_derive_refuses_absurd_kdf_parameters():
+    kdf = crypto.new_kdf()
+    with pytest.raises(crypto.DecryptError):
+        crypto.derive("x", {**kdf, "m": 1 << 30})
+    with pytest.raises(crypto.DecryptError):
+        crypto.derive("x", {**kdf, "t": 0})
+    with pytest.raises(crypto.DecryptError):
+        crypto.derive("x", {**kdf, "salt": "!!"})
+
+
+def test_vault_ignores_a_damaged_duress_block(tmp_path):
+    path = tmp_path / "vault.json"
+    vault = Vault(path)
+    vault.enable("correct horse")
+    vault.set_duress("burn it all")
+    state = json.loads(path.read_text())
+    state["duress"]["kdf"]["salt"] = "!!"
+    path.write_text(json.dumps(state))
+    reopened = Vault(path)
+    assert reopened.is_duress("burn it all") is False
+    assert reopened.unlock("correct horse") is True
+
+
+def test_vault_refuses_a_non_object(tmp_path):
+    path = tmp_path / "vault.json"
+    path.write_text("[]")
+    with pytest.raises(VaultError):
+        Vault(path)

@@ -8,6 +8,9 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+MAX_PENDING = 50
+MAX_KEPT = 200
+
 
 @dataclass
 class HelpRequest:
@@ -41,8 +44,20 @@ class HumanRequests:
 
     def ask(self, profile: str, reason: str) -> HelpRequest:
         request = HelpRequest(uuid.uuid4().hex[:12], profile, reason.strip()[:500])
+        evicted: list[HelpRequest] = []
         with self._lock:
+            pending = [r for r in self._requests.values() if r.status == "pending"]
+            if len(pending) >= MAX_PENDING:
+                oldest = pending[0]
+                oldest.status = "declined"
+                oldest.note = "too many pending requests"
+                evicted.append(oldest)
             self._requests[request.id] = request
+            done = [r for r in self._requests.values() if r.status != "pending"]
+            for old in done[: max(0, len(self._requests) - MAX_KEPT)]:
+                self._requests.pop(old.id, None)
+        for old in evicted:
+            old._event.set()
         self._changed()
         return request
 

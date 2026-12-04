@@ -23,7 +23,7 @@
 
 **CloutFox** is a free, open-source anti-detect browser profile manager. Every profile has its own device fingerprint, cookies, proxy or WireGuard tunnel, timezone and language, so websites see different people on different computers. The default browser is [Camoufox](https://github.com/daijro/camoufox), a Firefox build that spoofs the fingerprint inside the engine. An experimental Chrome engine is included.
 
-You manage profiles in the desktop app; scripts and AI agents (Claude, Cursor, VS Code) use the REST API and MCP on `127.0.0.1`. There is no subscription and no cloud: profiles, cookies and keys stay on your computer.
+You manage profiles in the desktop app; scripts and AI agents (Claude, Codex, Gemini, OpenCode, Cursor, VS Code) use the REST API and MCP on `127.0.0.1`. There is no subscription and no cloud: profiles, cookies and keys stay on your computer.
 
 <p align="center">
   <img src="docs/images/screen-profiles.png" alt="CloutFox window: the profile list" width="100%">
@@ -94,7 +94,7 @@ The API and MCP run only while the app is open and listen only on `127.0.0.1`. S
 - **Pages** in the black rail on the left: Profiles, Activity Log, AI agents (MCP setup) and Settings. The rail also holds the counters, folders, filters, language and sound.
 - **Keys.** `Ctrl+K`: command palette (find a profile, launch it, open settings). `/`: search. `N`: new profile. Space: launch or stop the one selected profile. `Esc`: close a dialog.
 - **Sounds** are short and synthesized in the panel; there are no sound files. Turn them off or change the volume in Settings → Interface. The chime for an agent's request always plays.
-- **Animation** follows the system's "reduce motion" setting; in Settings you can keep it full or reduce it. The studio cursor is switched off there too.
+- **Animation** follows the system's "reduce motion" setting; in Settings you can keep it full or reduce it. The studio cursor is off by default; reduced motion keeps its dot and drops the lagging ring.
 - **Language.** English or Russian. By default CloutFox follows the system language; `CLOUTFOX_LANG` or the switch in the rail overrides it.
 
 ## Working with profiles
@@ -180,10 +180,10 @@ Everything here is optional and off by default. Switch it on in Settings (the ge
 While CloutFox runs, MCP is available at `http://127.0.0.1:8000/mcp`:
 
 ```bash
-claude mcp add --transport http cloutfox http://127.0.0.1:8000/mcp
+claude mcp add --scope user --transport http cloutfox http://127.0.0.1:8000/mcp
 ```
 
-The AI agents page shows ready configs for Cursor, VS Code and Claude Desktop.
+The AI agents page has Claude Code, Codex, Gemini CLI and OpenCode in the main group, and Cursor, VS Code and Copilot, Claude Desktop, Cline, Roo Code, Kilo Code, Kiro, Zed, Windsurf and Devin, Qwen Code, Amp and LM Studio under Other agents. For most of them Connect writes the config or runs the client's own `mcp add` command, with a backup next to a changed file.
 
 | Tools | What they do |
 | --- | --- |

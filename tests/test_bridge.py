@@ -238,6 +238,36 @@ def test_mcp_where_is_translated(bridge, monkeypatch):
     assert configs["cursor"]["where"].endswith("mcp.json")
 
 
+def test_mcp_info_has_the_main_group_and_connect_targets(bridge):
+    info = bridge.mcp_info(False)
+    configs = {c["id"]: c for c in info["configs"]}
+    assert [c["id"] for c in info["configs"] if c["group"] == "main"] == [
+        "claude-code",
+        "codex",
+        "gemini",
+        "opencode",
+    ]
+    assert configs["codex"]["note"] == "mcp_note_codex"
+    assert configs["cursor"]["connect"]["kind"] == "file"
+    assert configs["zed"]["connect"]["kind"] == "manual"
+
+
+def test_mcp_connect_delegates_and_logs_the_client_name(bridge, monkeypatch):
+    from src.services import mcp_connect as service
+
+    calls = []
+    monkeypatch.setattr(
+        service,
+        "connect",
+        lambda *args: calls.append(args) or {"ok": True, "name": "Cursor"},
+    )
+    logged = []
+    monkeypatch.setattr(bridge, "_log", lambda message: logged.append(message))
+    assert bridge.mcp_connect("cursor")["ok"] is True
+    assert calls and calls[0][0] == "cursor"
+    assert logged and "Cursor" in logged[0]
+
+
 def test_open_downloads_opens_the_profile_folder(bridge, monkeypatch, tmp_path):
     from src.services.browser.control import files
     from src.ui import bridge as bridge_mod

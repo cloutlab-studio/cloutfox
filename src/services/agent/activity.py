@@ -8,6 +8,7 @@ query string, file paths keep only the file name.
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import threading
 import time
@@ -17,11 +18,13 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 from ...core.logging import get_logger
+from ...utils.fs import write_private
 
 logger = get_logger("agent.activity")
 
 LOG_FILE = "agent_actions.jsonl"
 KEEP = 500
+MAX_LOG_BYTES = 2 * 1024 * 1024
 # Parameters kept as they are; everything else (typed text, prompt answers,
 # scripts, values) is reduced to its length, so secrets never reach the log.
 _KEEP_PARAMS = {
@@ -100,11 +103,34 @@ class ActivityLog:
         path = self._path_of(name)
         if path is None:
             return
+        log = pathlib.Path(path) / LOG_FILE
         try:
-            with (pathlib.Path(path) / LOG_FILE).open("a", encoding="utf-8") as f:
+            if log.exists() and log.stat().st_size > MAX_LOG_BYTES:
+                self._trim(log)
+            with log.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(entry, ensure_ascii=False) + "\n")
         except OSError as e:
             logger.debug("Could not append agent log for %s: %s", name, e)
+
+    @staticmethod
+    def _trim(log: pathlib.Path) -> None:
+        """Keep the newest entries when the file grows too large."""
+        with log.open("rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - MAX_LOG_BYTES))
+            raw = f.read()
+        keep: list[bytes] = []
+        size = 0
+        for line in reversed(raw.splitlines()):
+            if len(keep) >= KEEP or size + len(line) + 1 > MAX_LOG_BYTES:
+                break
+            keep.append(line)
+            size += len(line) + 1
+        keep.reverse()
+        tmp = log.with_name(log.name + ".tmp")
+        write_private(tmp, b"\n".join(keep) + b"\n")
+        os.replace(tmp, log)
 
     def entries(self, name: str, limit: int = 200) -> list[dict]:
         """The latest entries, oldest first: this session's, or else the saved file."""

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import mimetypes
 import os
+import shutil
 from urllib.parse import unquote, urlparse
 
 from ....core.config import DOWNLOAD_DIR
+from ....utils.fs import make_private
 from .common import (
     _UNSAFE_NAME,
     TEXT_SUFFIXES,
@@ -14,6 +16,8 @@ from .common import (
     ControlError,
     _truncate,
 )
+
+RESERVE_BYTES = 512 * 1024 * 1024
 
 
 def download_dir_for(profile_name: str) -> str:
@@ -28,12 +32,15 @@ def _safe_name(name: str) -> str:
 
 def _reserve(directory: str, name: str) -> str:
     """Create an empty file under a free name, so two downloads never share one."""
-    os.makedirs(directory, exist_ok=True)
+    os.makedirs(directory, mode=0o700, exist_ok=True)
+    make_private(directory)
+    if shutil.disk_usage(directory).free < RESERVE_BYTES:
+        raise ControlError("not enough free disk space for another download")
     stem, ext = os.path.splitext(name)
     for n in range(1000):
         path = os.path.join(directory, name if n == 0 else f"{stem} ({n}){ext}")
         try:
-            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
             return path
         except FileExistsError:
             continue

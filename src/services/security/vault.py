@@ -64,12 +64,16 @@ class Vault:
 
     def _load(self) -> None:
         try:
-            self._state = json.loads(self.path.read_text(encoding="utf-8"))
+            state = json.loads(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             self._state = {}
+            return
         except ValueError as e:
             # A damaged vault must not silently turn encryption off.
             raise VaultError(f"{self.path} is damaged: {e}") from e
+        if not isinstance(state, dict):
+            raise VaultError(f"{self.path} is damaged: not an object")
+        self._state = state
 
     def _save(self) -> None:
         if self._state.get("master"):
@@ -80,6 +84,8 @@ class Vault:
     @classmethod
     def from_wrapped(cls, wrapped: dict) -> Vault:
         """A locked in-memory vault from wrapped_keys() (to open a backup)."""
+        if not isinstance(wrapped, dict):
+            raise VaultError("the backup header has no vault keys")
         vault = cls.__new__(cls)
         vault.path = pathlib.Path(os.devnull)
         vault._lock = threading.RLock()
@@ -118,8 +124,12 @@ class Vault:
         duress = self._state.get("duress")
         if not duress or not password:
             return False
-        check = crypto.derive(password, duress["kdf"])
-        return hmac.compare_digest(check, crypto.unb64(duress["check"]))
+        try:
+            check = crypto.derive(password, duress["kdf"])
+            expected = crypto.unb64(duress["check"])
+        except (KeyError, TypeError, ValueError, crypto.DecryptError):
+            return False
+        return hmac.compare_digest(check, expected)
 
     def unlock(self, password: str) -> bool:
         with self._lock:
@@ -129,7 +139,7 @@ class Vault:
             try:
                 kek = crypto.derive(password, master["kdf"])
                 self._dek = crypto.unseal(kek, crypto.unb64(master["dek"]), _AAD_DEK)
-            except crypto.DecryptError:
+            except (crypto.DecryptError, KeyError, TypeError, ValueError):
                 return False
             return True
 
@@ -141,7 +151,7 @@ class Vault:
             try:
                 kek = crypto.derive(parse_recovery_key(recovery_key), recovery["kdf"])
                 self._dek = crypto.unseal(kek, crypto.unb64(recovery["dek"]), _AAD_DEK)
-            except (crypto.DecryptError, VaultError):
+            except (crypto.DecryptError, VaultError, KeyError, TypeError, ValueError):
                 return False
             return True
 
@@ -204,7 +214,7 @@ class Vault:
             crypto.unseal(
                 crypto.derive(password, master["kdf"]), crypto.unb64(master["dek"]), _AAD_DEK
             )
-        except crypto.DecryptError:
+        except (crypto.DecryptError, KeyError, TypeError, ValueError):
             return False
         return True
 

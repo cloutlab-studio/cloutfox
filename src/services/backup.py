@@ -151,6 +151,8 @@ def restore(backup: str, target_dir: str, secret: str | None = None) -> int:
             header = crypto.read_header(src, MAGIC)
             if secret is None:
                 raise BackupError("this backup is encrypted: give the master password")
+            if not isinstance(header.get("vault"), dict):
+                raise BackupError("the backup header has no vault keys")
             vault = Vault.from_wrapped(header["vault"])
             if not (vault.unlock(secret) or vault.unlock_with_recovery(secret)):
                 raise BackupError("wrong master password or recovery key")

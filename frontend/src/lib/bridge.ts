@@ -168,10 +168,27 @@ export interface Activity {
   error?: string;
 }
 
+export interface McpConnect {
+  available: boolean;
+  kind: "file" | "command" | "manual";
+  target: string;
+}
+
+export interface McpClient {
+  id: string;
+  name: string;
+  group: "main" | "other";
+  where: string;
+  language: string;
+  code: string;
+  note?: string;
+  connect: McpConnect;
+}
+
 export interface McpInfo {
   url: string;
   has_token: boolean;
-  configs: { id: string; name: string; where: string; language: string; code: string }[];
+  configs: McpClient[];
 }
 
 export interface EncryptionInfo {
@@ -248,6 +265,7 @@ export interface Api {
   backup_now(): Promise<Result>;
   mcp_info(realToken: boolean): Promise<McpInfo>;
   mcp_health(): Promise<{ ok: boolean; error?: string }>;
+  mcp_connect(clientId: string): Promise<{ ok: boolean; name?: string; action?: string; detail?: string; error?: string }>;
   panel_ready(panel?: Record<string, string | number>): Promise<Result>;
   diagnostics_export(panel?: Record<string, string | number>): Promise<Result>;
   open_data_folder(): Promise<Result>;
