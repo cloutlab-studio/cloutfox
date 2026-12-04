@@ -36,6 +36,13 @@ def test_start_opens_once_and_starts_the_api(bridge):
     assert bridge._started == [True]
 
 
+def test_start_checks_updates_even_when_the_day_is_not_over(bridge, monkeypatch):
+    calls = []
+    monkeypatch.setattr(bridge, "_update_tick", lambda *a, **k: calls.append((a, k)))
+    bridge.start()
+    assert calls == [((), {"force": True})]
+
+
 def test_snapshot_never_carries_credentials_or_the_rotate_link(bridge):
     bridge.start()
     form = {
