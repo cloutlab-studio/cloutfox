@@ -173,3 +173,4 @@ jobs:
             gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
               --title "CloutFox ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*
           fi
+          gh release upload "$GITHUB_REF_NAME" --clobber dist/SHA256SUMS

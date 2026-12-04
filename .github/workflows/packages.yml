@@ -41,6 +41,7 @@ jobs:
           echo "TAG=$tag" >> "$GITHUB_ENV"
           mkdir -p dist
           gh release download "$tag" --pattern '*.deb' --pattern '*.rpm' --pattern SHA256SUMS --dir dist
+          test -s dist/SHA256SUMS
           ls -l dist
 
       - name: Import the packages key
@@ -66,7 +67,8 @@ jobs:
       - name: Check the result
         run: |
           test -s site/index.html
-          test -s site/latest.json && cat site/latest.json
+          test -s site/latest.json
+          cat site/latest.json
           if [ -n "$GNUPGHOME" ]; then
             test -s site/rpm/x86_64/repodata/repomd.xml.asc
             for f in site/rpm/x86_64/*.rpm; do
