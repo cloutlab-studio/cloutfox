@@ -44,7 +44,7 @@ def test_info_reports_files_commands_and_manual_clients(tmp_path):
     assert info["cursor"]["available"] is True
     assert info["cursor"]["kind"] == "file"
     assert info["cursor"]["target"].endswith("mcp.json")
-    assert info["codex"]["target"].endswith(".codex/config.toml")
+    assert info["codex"]["target"].replace("\\", "/").endswith(".codex/config.toml")
     assert info["claude-code"]["available"] is True
     assert info["opencode"]["available"] is True
     assert info["kilo"]["available"] is False
