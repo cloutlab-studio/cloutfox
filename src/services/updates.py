@@ -251,7 +251,7 @@ def checksum_for(sums: str, asset: str) -> str | None:
     return None
 
 
-def _download(url: str, dest: pathlib.Path, say=None) -> str:
+def _download(url: str, dest: pathlib.Path, say=None, progress=None) -> str:
     """Stream a file to disk and return its sha256."""
     digest = hashlib.sha256()
     with (
@@ -261,6 +261,8 @@ def _download(url: str, dest: pathlib.Path, say=None) -> str:
         total = int(response.headers.get("Content-Length") or 0)
         if total > MAX_DOWNLOAD_BYTES:
             raise UpdateError("the release file is larger than expected")
+        if progress:
+            progress(0, total)
         done = 0
         step = 0
         while chunk := response.read(CHUNK):
@@ -269,13 +271,20 @@ def _download(url: str, dest: pathlib.Path, say=None) -> str:
             done += len(chunk)
             if done > MAX_DOWNLOAD_BYTES:
                 raise UpdateError("the release file is larger than expected")
+            if progress:
+                progress(done, total)
             if say and total and done * 10 // total > step:
                 step = done * 10 // total
                 say(f"{step * 10}%")
     return digest.hexdigest()
 
 
-def download(target: Plan, release: Release, say=lambda message: None) -> pathlib.Path:
+def download(
+    target: Plan,
+    release: Release,
+    say=lambda message: None,
+    progress=None,
+) -> pathlib.Path:
     """Fetch the release file for `target` and return it once its SHA-256 matches."""
     expected = (release.sums or {}).get(target.asset)
     base = f"{DOWNLOAD}/v{release.version}"
@@ -287,7 +296,7 @@ def download(target: Plan, release: Release, say=lambda message: None) -> pathli
     file = folder / target.asset
     say(target.asset)
     try:
-        actual = _download(f"{base}/{target.asset}", file, say)
+        actual = _download(f"{base}/{target.asset}", file, say, progress)
     except UpdateError:
         shutil.rmtree(folder, ignore_errors=True)
         raise
@@ -321,7 +330,7 @@ def windows_script(target: Plan, file: pathlib.Path, pid: int) -> str:
     exe = root / "CloutFox.exe"
     if target.kind == "inno":
         scope = "/CURRENTUSER" if target.scope == "user" else "/ALLUSERS"
-        args = f'/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS {scope} /DIR="{root}"'
+        args = f'/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS {scope} /DIR="{root}"'
         install = (
             f"Start-Process -FilePath {_ps_quote(str(file))} -ArgumentList {_ps_quote(args)} -Wait"
         )

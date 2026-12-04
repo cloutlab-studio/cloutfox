@@ -184,11 +184,21 @@ def test_update_install_closes_the_app_only_when_installed(bridge, monkeypatch, 
     updates, quits = _available(bridge, monkeypatch)
     target = updates.Plan("inno", "CloutFox-99.0.0-setup-x64.exe", str(tmp_path), "user")
     monkeypatch.setattr(updates, "plan", lambda version: target)
-    monkeypatch.setattr(updates, "download", lambda t, r, say: tmp_path / t.asset)
+
+    def download(t, r, say, progress=None):
+        if progress:
+            progress(50, 100)
+        return tmp_path / t.asset
+
+    monkeypatch.setattr(updates, "download", download)
     installed = []
     monkeypatch.setattr(updates, "install", lambda t, f, pid, say: installed.append((t, pid)))
     result = bridge.update_install()
     assert result["kind"] == "inno" and installed and quits == [True]
+    state = bridge.update_state()
+    assert state["stage"] == "restarting"
+    assert state["version"] == "99.0.0"
+    assert state["percent"] == 100
 
     def refuse(*a, **k):
         raise updates.UpdateError("the password prompt was closed")
@@ -196,6 +206,8 @@ def test_update_install_closes_the_app_only_when_installed(bridge, monkeypatch, 
     monkeypatch.setattr(updates, "install", refuse)
     assert "password prompt" in bridge.update_install()["error"]
     assert quits == [True]
+    assert bridge.update_state()["stage"] == "error"
+    assert "password prompt" in bridge.update_state()["error"]
 
 
 def test_update_install_without_an_installer_points_to_the_page(bridge, monkeypatch):
@@ -203,6 +215,43 @@ def test_update_install_without_an_installer_points_to_the_page(bridge, monkeypa
     monkeypatch.setattr(updates, "plan", lambda version: None)
     assert "v99.0.0" in bridge.update_install()["error"]
     assert quits == []
+    assert bridge.update_state()["stage"] == "error"
+    assert "v99.0.0" in bridge.update_state()["error"]
+
+
+def test_update_state_starts_idle(bridge):
+    assert bridge.update_state() == {
+        "stage": "idle",
+        "version": "",
+        "percent": 0,
+        "done": 0,
+        "total": 0,
+        "message": "",
+        "error": "",
+    }
+
+
+def test_auto_update_check_runs_when_due(bridge, monkeypatch):
+    from src.services import updates
+
+    release = updates.Release(
+        "99.0.0", "https://github.com/cloutlab-studio/cloutfox/releases/tag/v99.0.0"
+    )
+    monkeypatch.setattr(updates, "latest", lambda: release)
+    bridge._c.settings.update(auto_update_check=True, update_asked=True, last_update_check="")
+    bridge._update_tick(force=True)
+    deadline = time.monotonic() + 2
+    while bridge._update is None and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert bridge._update is not None
+    assert bridge._update["available"] is True
+
+
+def test_enabling_auto_updates_starts_a_check(bridge, monkeypatch):
+    calls = []
+    monkeypatch.setattr(bridge, "_update_tick", lambda *a, **k: calls.append(True))
+    bridge.settings_update({"auto_update_check": True, "update_asked": True})
+    assert calls == [True]
 
 
 def test_snapshot_says_when_a_newer_version_is_on_disk(bridge, monkeypatch, tmp_path):

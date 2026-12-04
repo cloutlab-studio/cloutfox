@@ -63,6 +63,19 @@ class Bridge(ProfilesMixin, BrowsersMixin, SecurityMixin, SettingsMixin):
         self._update: dict | None = None
         self._update_lock = threading.Lock()
         self._install_lock = threading.Lock()
+        self._update_tick_lock = threading.Lock()
+        self._update_checking = False
+        self._update_watch_started = False
+        self._update_state_lock = threading.Lock()
+        self._update_state: dict[str, Any] = {
+            "stage": "idle",
+            "version": "",
+            "percent": 0,
+            "done": 0,
+            "total": 0,
+            "message": "",
+            "error": "",
+        }
         self._release: Any = None
         self._disk_stamp: float | None = None
         self._disk_version: str | None = None
@@ -101,6 +114,8 @@ class Bridge(ProfilesMixin, BrowsersMixin, SecurityMixin, SettingsMixin):
         if self._pump is not None:
             self._pump.start()
         camoufox_fetch.start(self._log)
+        self._update_tick(force=True)
+        self._start_update_watch()
 
     def _dialog(self, kind: int, **kwargs: Any) -> list[str]:
         if self._window is None:
@@ -235,7 +250,6 @@ class Bridge(ProfilesMixin, BrowsersMixin, SecurityMixin, SettingsMixin):
         if self._c.security.locked:
             return _error(get_string("password_wrong"))
         self._open()
-        self._update_tick()
         return {}
 
     def set_language(self, code: str) -> dict:

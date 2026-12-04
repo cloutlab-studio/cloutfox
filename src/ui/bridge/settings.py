@@ -74,6 +74,8 @@ class SettingsMixin:
             self._log(get_string("geo_guard_on" if clean["geo_guard"] else "geo_guard_off"))
         if "warmup_sites" in clean:
             self._log(get_string("warmup_sites_saved", count=len(clean["warmup_sites"])))
+        if clean.get("auto_update_check") is True:
+            self._update_tick(force=True)
         return self.settings()
 
     def extension_add(self, folder: bool) -> dict:
@@ -248,6 +250,15 @@ class SettingsMixin:
         self._changed()
         return {}
 
+    def update_state(self) -> dict:
+        """What the update installer is doing right now, for the progress dialog."""
+        with self._update_state_lock:
+            return dict(self._update_state)
+
+    def _set_update_state(self, **values: Any) -> None:
+        with self._update_state_lock:
+            self._update_state.update(values)
+
     def update_install(self) -> dict:
         """Download this platform's release file, put it in place and restart CloutFox.
 
@@ -259,22 +270,63 @@ class SettingsMixin:
         from ...services import updates
 
         if not self._install_lock.acquire(blocking=False):
-            return _error(get_string("update_busy"))
+            message = get_string("update_busy")
+            self._set_update_state(stage="error", error=message)
+            return _error(message)
         try:
+            self._set_update_state(
+                stage="checking",
+                version="",
+                percent=0,
+                done=0,
+                total=0,
+                message="",
+                error="",
+            )
             info = self._update or self._check_updates(quiet=False)
             if info.get("error"):
-                return info
+                message = str(info["error"])
+                self._set_update_state(stage="error", error=message)
+                return _error(message)
             if not info.get("available"):
-                return _error(get_string("update_none", version=VERSION))
-            target = updates.plan(info["latest"])
+                message = get_string("update_none", version=VERSION)
+                self._set_update_state(stage="error", error=message)
+                return _error(message)
+            version = info["latest"]
+            self._set_update_state(stage="checking", version=version)
+            target = updates.plan(version)
             if target is None:
                 message = get_string("update_no_install", url=info["url"])
+                self._set_update_state(stage="error", version=version, error=message)
                 self._log(message)
                 return _error(message)
-            self._log(get_string("update_downloading", version=info["latest"]))
-            release = self._release or updates.Release(info["latest"], info["url"])
+            self._log(get_string("update_downloading", version=version))
+            release = self._release or updates.Release(version, info["url"])
+
+            def progress(done: int, total: int) -> None:
+                percent = min(100, int(done * 100 / total)) if total else 0
+                stage = "verifying" if total and done >= total else "downloading"
+                self._set_update_state(
+                    stage=stage,
+                    version=version,
+                    percent=percent,
+                    done=done,
+                    total=total,
+                )
+
             try:
-                file = updates.download(target, release, say=self._log)
+                file = updates.download(
+                    target,
+                    release,
+                    say=self._log,
+                    progress=progress,
+                )
+                self._set_update_state(
+                    stage="installing",
+                    version=version,
+                    percent=100,
+                    message=get_string("update_installing"),
+                )
                 if target.kind in ("deb", "rpm"):
                     self._log(get_string("update_password"))
                     # Files are replaced under the running app: stop the browsers first.
@@ -282,9 +334,21 @@ class SettingsMixin:
                 updates.install(target, file, os.getpid(), say=self._log)
             except updates.UpdateError as e:
                 message = get_string("update_install_failed", error=e)
+                self._set_update_state(stage="error", version=version, error=message)
+                self._log(message)
+                return _error(message)
+            except Exception as e:
+                message = get_string("update_install_failed", error=e)
+                self._set_update_state(stage="error", version=version, error=message)
                 self._log(message)
                 return _error(message)
             message = get_string("update_installing")
+            self._set_update_state(
+                stage="restarting",
+                version=version,
+                percent=100,
+                message=message,
+            )
             self._log(message)
             self._quit_soon()
             return {"message": message, "kind": target.kind}
@@ -380,18 +444,45 @@ class SettingsMixin:
             message = get_string("update_none", version=VERSION)
         return {**self._update, "message": message}
 
-    def _update_tick(self) -> None:
-        """The once-a-day check, in the background, when the person allowed it."""
+    def _update_tick(self, force: bool = False) -> None:
+        """The update check, in the background, when the person allowed it.
+
+        A start or a switch turned on asks right away; the hourly watch uses `due`
+        so a long-running app still asks only once a day.
+        """
         from ...services.updates import due
 
         settings = self._c.settings.current
-        if not settings.auto_update_check or not due(settings.last_update_check):
+        if not settings.auto_update_check:
             return
+        if not force and not due(settings.last_update_check):
+            return
+
+        with self._update_tick_lock:
+            if self._update_checking:
+                return
+            self._update_checking = True
 
         def run() -> None:
             try:
                 self._check_updates(quiet=True)
             except Exception as e:  # never break the app for an update check
                 logger.debug("Update check crashed: %s", e)
+            finally:
+                with self._update_tick_lock:
+                    self._update_checking = False
 
         threading.Thread(target=run, daemon=True, name="update-check").start()
+
+    def _start_update_watch(self) -> None:
+        """Check again while the app stays open, not only at startup."""
+        if self._update_watch_started:
+            return
+        self._update_watch_started = True
+
+        def loop() -> None:
+            while True:
+                time.sleep(3600)
+                self._update_tick()
+
+        threading.Thread(target=loop, daemon=True, name="update-watch").start()

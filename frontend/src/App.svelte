@@ -17,6 +17,15 @@
   import Shell from "./screens/Shell.svelte";
   import Help from "./screens/Help.svelte";
 
+  let introShown = false;
+
+  $effect(() => {
+    if (app.phase === "open" && app.settings && !app.settings.update_asked && !introShown) {
+      introShown = true;
+      void open(UpdatesIntro);
+    }
+  });
+
   onMount(async () => {
     const started = performance.now();
     watchFocus();
@@ -37,7 +46,6 @@
     } else {
       await api.start();
       await opened();
-      if (!boot.settings.update_asked) void open(UpdatesIntro);
     }
   });
 

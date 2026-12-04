@@ -159,11 +159,11 @@ Everything here is optional and off by default. Switch it on in Settings (the ge
 ## Updates
 
 - **Automatic check.** On the first start CloutFox asks whether it may check once a day for a newer version; the switch is in Settings → Interface. The request is an HTTPS GET of `https://software.cloutlab.studio/latest.json` (the GitHub releases API if that fails), and nothing about the computer is sent.
-- **In the app.** When a newer version exists, a bar above the list offers "Install update" (Settings → About has the same button). After you confirm, CloutFox downloads the file for your install, checks its SHA-256, stops running profiles (they keep their tabs), installs and opens again:
+- **In the app.** When a newer version exists, a bar above the list offers "Install update" (Settings → About has the same button). After you confirm, a window shows the download progress, the checksum check, the install stage and the restart. CloutFox downloads the file for your install, checks its SHA-256, stops running profiles (they keep their tabs), installs and opens again:
 
   | Installed from | What the button does |
   | --- | --- |
-  | Windows setup (exe) | runs the setup silently once CloutFox has closed, for you or for all users as before |
+  | Windows setup (exe) | runs the setup with its progress window once CloutFox has closed, for you or for all users as before |
   | Windows MSI | runs the MSI after a Windows admin prompt |
   | deb or rpm | `apt` or `dnf` behind the system password prompt |
   | AppImage | replaces the AppImage file |

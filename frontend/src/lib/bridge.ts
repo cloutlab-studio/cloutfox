@@ -54,6 +54,23 @@ export interface HelpRequest {
   reason: string;
 }
 
+export interface UpdateState {
+  stage:
+    | "idle"
+    | "checking"
+    | "downloading"
+    | "verifying"
+    | "installing"
+    | "restarting"
+    | "error";
+  version: string;
+  percent: number;
+  done: number;
+  total: number;
+  message: string;
+  error: string;
+}
+
 export interface UpdateInfo {
   available: boolean;
   current: string;
@@ -87,6 +104,7 @@ export interface Settings {
   cursor: boolean;
   auto_update_check: boolean;
   update_asked: boolean;
+  last_update_check: string;
   update_skipped: string;
 }
 
@@ -271,6 +289,7 @@ export interface Api {
   open_data_folder(): Promise<Result>;
   open_downloads(name: string): Promise<Result>;
   update_check(): Promise<Result<UpdateInfo & { message?: string }>>;
+  update_state(): Promise<UpdateState>;
   update_install(): Promise<Result<{ kind?: string }>>;
   update_dismiss(version?: string): Promise<Result>;
   restart_app(): Promise<Result>;

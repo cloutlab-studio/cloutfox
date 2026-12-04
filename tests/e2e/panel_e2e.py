@@ -158,6 +158,8 @@ const api = {{
   mcp_info: async () => state.mcp,
   mcp_health: async () => ({{ok: true}}),
   mcp_connect: async (id) => ({{ok: true, name: id}}),
+  update_state: async () => ({{stage: "downloading", version: "9.9.9", percent: 42, done: 90000000, total: 214000000, message: "", error: ""}}),
+  update_install: async () => await new Promise((resolve) => setTimeout(() => resolve({{error: "simulated failure"}}), 3000)),
   set_language: async (code) => ({{language: code, strings: state.boot.strings}})
 }};
 // An unlisted call answers {{}} so a new panel call cannot turn this into a

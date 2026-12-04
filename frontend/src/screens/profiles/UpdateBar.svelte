@@ -12,7 +12,7 @@
 
   async function install() {
     busy = true;
-    await installUpdate(update!.latest);
+    await installUpdate(update!.latest, update!.url);
     busy = false;
     void refresh();
   }

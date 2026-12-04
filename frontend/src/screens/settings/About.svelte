@@ -14,6 +14,11 @@
   let release = $state<{ available?: boolean; latest?: string; url?: string; message?: string } | null>(null);
 
   const platform = $derived(t(`about_platform_${app.platform}`));
+  const lastCheck = $derived(
+    app.settings?.last_update_check
+      ? new Date(app.settings.last_update_check).toLocaleString()
+      : t("about_never"),
+  );
 
   async function save() {
     busy = true;
@@ -26,7 +31,7 @@
   }
 
   async function install() {
-    await installUpdate(release!.latest!);
+    await installUpdate(release!.latest!, release!.url!);
   }
 
   async function checkUpdates() {
@@ -46,6 +51,7 @@
 <Section title={t("settings_about")} icon="shield" {index}>
   <p class="state mono">{t("about_version", { version: app.version, platform })}</p>
   <p class="hint">{t("about_hint")}</p>
+  <p class="hint">{t("about_last_check", { when: lastCheck })}</p>
   <div class="buttons">
     <Button size="sm" icon="refresh" busy={checking} onclick={checkUpdates}>{t("update_check")}</Button>
     {#if release?.available && release.url}

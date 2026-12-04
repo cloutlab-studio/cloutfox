@@ -178,7 +178,7 @@ def test_windows_script_waits_installs_and_starts_again(tmp_path):
     script = updates.windows_script(updates.Plan("inno", file.name, str(root), "user"), file, 4242)
     wait, install, start = (
         script.index("Wait-Process -Id 4242"),
-        script.index("/VERYSILENT"),
+        script.index("/SILENT"),
         (script.index("CloutFox.exe'")),
     )
     assert wait < install < start
@@ -204,7 +204,7 @@ def _fresh(root):
 
 
 def test_download_checks_the_manifest_sum(tmp_path, monkeypatch):
-    def fake_download(url, dest, say=None):
+    def fake_download(url, dest, say=None, progress=None):
         dest.write_bytes(b"x")
         return "b" * 64
 

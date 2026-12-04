@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.4.1] - 2026-12-04
+
+### Added
+- A dedicated update window shows the download percentage and size, the checksum check, the install stage and the restart. A failed update stays open with the error, "Try again" and the release page.
+- Settings → About shows when updates were last checked.
+
+### Fixed
+- The automatic update check did not run after turning it on at the first start, after unlocking with a master password, or when the switch was turned on in Settings. It now starts immediately after that answer and at every app start, and keeps checking hourly while the app stays open.
+- On Windows, the setup now shows its own progress window after CloutFox closes instead of installing silently.
+
 ## [3.4.0] - 2026-12-04
 
 ### Added
