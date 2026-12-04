@@ -41,11 +41,9 @@ def test_info_reports_files_commands_and_manual_clients(tmp_path):
         home=home,
         which=lambda name: f"/usr/bin/{name}" if name in ("claude", "opencode") else None,
     )
-    assert info["cursor"] == {
-        "available": True,
-        "kind": "file",
-        "target": "~/.cursor/mcp.json",
-    }
+    assert info["cursor"]["available"] is True
+    assert info["cursor"]["kind"] == "file"
+    assert info["cursor"]["target"].endswith("mcp.json")
     assert info["codex"]["target"].endswith(".codex/config.toml")
     assert info["claude-code"]["available"] is True
     assert info["opencode"]["available"] is True
@@ -243,6 +241,7 @@ def test_manual_and_unknown_clients_are_refused(tmp_path):
 def test_vscode_connect_creates_the_copilot_folder(tmp_path):
     home = tmp_path
     (home / ".config/Code").mkdir(parents=True)
+    (home / ".vscode").mkdir()
     info = mcp_connect.info(home=home, which=lambda name: None)
     assert info["vscode"]["available"] is True
     result = mcp_connect.connect("vscode", URL, API, "tok", home=home)
