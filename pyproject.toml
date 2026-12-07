@@ -8,10 +8,22 @@ license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Cloutlab" }]
 keywords = ["anti-detect", "browser-profiles", "camoufox", "fingerprint", "proxy", "mcp"]
-# Runtime dependencies live in requirements.txt (this is an application, not a library).
+# The app's runtime dependencies live in requirements.txt (it ships as packages, not as a wheel).
+# The wheel holds only the MCP server, so `uvx --from git+<repo> cloutfox-mcp` runs it.
+dependencies = ["mcp>=1.2,<2"]
 
 [project.urls]
 Homepage = "https://github.com/cloutlab-studio/cloutfox"
+
+[project.scripts]
+cloutfox-mcp = "src.mcp_server.server:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["src", "src.mcp_server"]
 
 [tool.ruff]
 line-length = 100

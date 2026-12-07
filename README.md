@@ -7,6 +7,7 @@
   <a href="https://github.com/cloutlab-studio/cloutfox/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/cloutlab-studio/cloutfox/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0a0a0a"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-ff5c8a?style=flat-square&labelColor=0a0a0a"></a>
   <img alt="Windows and Linux" src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux-x86__64-3d7bff?style=flat-square&labelColor=0a0a0a">
+  <a href="https://lobehub.com/mcp/cloutlab-studio-cloutfox"><img alt="MCP Badge" src="https://lobehub.com/badge/mcp/cloutlab-studio-cloutfox"></a>
 </p>
 
 <p align="center">
@@ -181,6 +182,19 @@ While CloutFox runs, MCP is available at `http://127.0.0.1:8000/mcp`:
 
 ```bash
 claude mcp add --scope user --transport http cloutfox http://127.0.0.1:8000/mcp
+```
+
+A client that starts MCP servers as a command can run the stdio server with [uv](https://docs.astral.sh/uv/). It talks to the running app over the same REST API; `CLOUTFOX_URL` (default `http://127.0.0.1:8000`) and `CLOUTFOX_API_TOKEN` in its environment point it at the app.
+
+```json
+{
+  "mcpServers": {
+    "cloutfox": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/cloutlab-studio/cloutfox", "cloutfox-mcp"]
+    }
+  }
+}
 ```
 
 The AI agents page has Claude Code, Codex, Gemini CLI and OpenCode in the main group, and Cursor, VS Code and Copilot, Claude Desktop, Cline, Roo Code, Kilo Code, Kiro, Zed, Windsurf and Devin, Qwen Code, Amp and LM Studio under Other agents. For most of them Connect writes the config or runs the client's own `mcp add` command, with a backup next to a changed file.

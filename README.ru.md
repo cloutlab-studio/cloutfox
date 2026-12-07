@@ -7,6 +7,7 @@
   <a href="https://github.com/cloutlab-studio/cloutfox/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/cloutlab-studio/cloutfox/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0a0a0a"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-ff5c8a?style=flat-square&labelColor=0a0a0a"></a>
   <img alt="Windows и Linux" src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux-x86__64-3d7bff?style=flat-square&labelColor=0a0a0a">
+  <a href="https://lobehub.com/mcp/cloutlab-studio-cloutfox"><img alt="MCP Badge" src="https://lobehub.com/badge/mcp/cloutlab-studio-cloutfox"></a>
 </p>
 
 <p align="center">
@@ -181,6 +182,19 @@ API и MCP работают только вместе с приложением 
 
 ```bash
 claude mcp add --scope user --transport http cloutfox http://127.0.0.1:8000/mcp
+```
+
+Клиент, который запускает MCP-серверы командой, может взять stdio-сервер через [uv](https://docs.astral.sh/uv/). Он обращается к запущенному приложению через тот же REST API; переменные `CLOUTFOX_URL` (по умолчанию `http://127.0.0.1:8000`) и `CLOUTFOX_API_TOKEN` в его окружении указывают, куда подключаться.
+
+```json
+{
+  "mcpServers": {
+    "cloutfox": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/cloutlab-studio/cloutfox", "cloutfox-mcp"]
+    }
+  }
+}
 ```
 
 На странице «ИИ-агенты» Claude Code, Codex, Gemini CLI и OpenCode стоят в основной группе, а Cursor, VS Code и Copilot, Claude Desktop, Cline, Roo Code, Kilo Code, Kiro, Zed, Windsurf и Devin, Qwen Code, Amp и LM Studio в «Других агентах». Для большинства кнопка «Подключить» пишет конфиг или запускает собственную команду `mcp add` клиента, а рядом с изменённым файлом остаётся резервная копия.
