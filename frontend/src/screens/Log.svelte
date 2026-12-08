@@ -103,7 +103,7 @@
     overflow-wrap: anywhere;
   }
   .bad .text {
-    color: #ff7a8c;
+    color: var(--rail-error);
   }
   .none {
     margin: 0;

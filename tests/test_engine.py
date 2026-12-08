@@ -115,7 +115,7 @@ def test_prefetch_runs_once_at_a_time(monkeypatch):
     release = threading.Event()
     calls = []
 
-    def fake_install():
+    def fake_install(progress=None):
         calls.append(1)
         release.wait(5)
 

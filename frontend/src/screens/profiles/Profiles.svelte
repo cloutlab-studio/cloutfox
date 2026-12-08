@@ -12,6 +12,7 @@
   import Empty from "./Empty.svelte";
   import ProfileRow from "./ProfileRow.svelte";
   import Ticker from "./Ticker.svelte";
+  import DownloadBar from "./DownloadBar.svelte";
   import UpdateBar from "./UpdateBar.svelte";
 
   let { search = $bindable() }: { search?: HTMLInputElement } = $props();
@@ -37,6 +38,7 @@
 <section class="page">
   <Ticker />
   <UpdateBar />
+  <DownloadBar />
   <header class="top">
     <div>
       <h1 class="display title" aria-label={title}>
@@ -199,6 +201,7 @@
   }
   .folderchip:hover {
     background: var(--t-accent);
+    color: var(--t-on-accent);
   }
   .sheet {
     container: sheet / inline-size;

@@ -46,7 +46,7 @@ Builds are on the [latest release](https://github.com/cloutlab-studio/cloutfox/r
 | Any Linux | `cloutfox-<version>-linux-x86_64.tar.gz` | Unpack and run `./cloutfox`. |
 | Source code | `cloutfox-<version>-src.tar.gz` | See [From source](#from-source). |
 
-- **First start.** CloutFox downloads the Camoufox browser once (about 700 MB) from its GitHub page; the progress is shown in the Activity Log. A Camoufox profile launched meanwhile waits for the download and then starts on its own.
+- **First start.** CloutFox downloads the Camoufox browser once (about 1.3 GB) from its GitHub page, with a progress bar above the profile list. A Camoufox profile launched meanwhile waits for the download and then starts on its own.
 - **Windows and SmartScreen.** The Windows builds are not code-signed yet, so Windows shows "Windows protected your PC". Click "More info" → "Run anyway".
 - **Verifying files.** `SHA256SUMS` sits next to the builds: `sha256sum -c SHA256SUMS --ignore-missing` on Linux, `Get-FileHash <file>` in PowerShell.
 - **Requirements.** An x86_64 CPU, Windows 10 or 11, or Linux with glibc 2.34+ (Ubuntu 22.04, Debian 12, Fedora 36, RHEL 9 and newer), 4 GB of RAM, about 4 GB of disk space including Camoufox.
@@ -92,11 +92,12 @@ The API and MCP run only while the app is open and listen only on `127.0.0.1`. S
 
 ## The panel
 
-- **Pages** in the black rail on the left: Profiles, Activity Log, AI agents (MCP setup) and Settings. The rail also holds the counters, folders, filters, language and sound.
+- **Pages** in the black rail on the left: Profiles, Activity Log and AI agents (MCP setup). Settings lives at the bottom of the rail with the theme button next to it; the sound and command buttons sit above. The rail also holds the counters, folders, filters and language.
 - **Keys.** `Ctrl+K`: command palette (find a profile, launch it, open settings). `/`: search. `N`: new profile. Space: launch or stop the one selected profile. `Esc`: close a dialog.
 - **Sounds** are short and synthesized in the panel; there are no sound files. Turn them off or change the volume in Settings → Interface. The chime for an agent's request always plays.
 - **Animation** follows the system's "reduce motion" setting; in Settings you can keep it full or reduce it. The studio cursor is off by default; reduced motion keeps its dot and drops the lagging ring.
-- **Language.** English or Russian. By default CloutFox follows the system language; `CLOUTFOX_LANG` or the switch in the rail overrides it.
+- **Theme.** System, light or dark in Settings → Interface; the moon or sun button in the rail footer switches at once. System follows the OS. The change wipes in from the button, and reduced motion switches instantly.
+- **Language.** English, German, Spanish, French, Polish, Russian or Ukrainian. CloutFox starts in English; pick another language in Settings → Interface, or set `CLOUTFOX_LANG`. The Windows setup speaks the system language when it has it and English otherwise.
 
 ## Working with profiles
 
@@ -104,6 +105,7 @@ The API and MCP run only while the app is open and listen only on `127.0.0.1`. S
 - **Tags, status, notes.** Statuses: new, warming up, active, paused, banned. The most used tags and statuses show up in the filter on the left; search covers tags and notes too.
 - **Last launch.** A profile's row shows the time of its last launch, its exit IP and country.
 - **Start pages.** Opened on launch when no tabs are left from the previous session.
+- **Search page.** New tabs open a CloutFox search page, and a profile starts with it when it has no start pages and no tabs from the last session. Enter searches with DuckDuckGo by default; Google is one click away. The page is served on `127.0.0.1`, and a search goes through the profile's proxy like any site. Settings → Launch turns the page off or makes Google the default. The page does not open in tabs created by an agent, a download or the fingerprint check, and not during a warm-up.
 - **IP change link** for mobile proxies. Called before every launch and from the row menu (⋮ → "Change proxy IP"). CloutFox continues the launch after `CLOUTFOX_ROTATE_WAIT` seconds (8 by default). The API never shows the link, only a `has_rotate_url` flag.
 - **Many profiles.** Create them from a name template (`fb-{n}` × 20) and hand out proxies in order or at random. Or paste lines of `name;proxy;tags;note`, for example an export from another anti-detect browser.
 - **Moving from another anti-detect browser.** "Many profiles" → "From a file" takes the export of AdsPower, Dolphin Anty, GoLogin, Multilogin and similar tools (pick the tool to see how to export from it): CSV, a text table with a header row, Excel `.xlsx` or JSON. CloutFox recognizes the usual column names and shows what it found before creating anything: names, proxies (one column like `host:port:user:pass`, or type, host, port, login and password apart), cookies (JSON or Netscape), tags, groups as folders, notes, OS and start pages. User agents and other fingerprint settings are left out: every profile gets a new, consistent fingerprint. Account logins and passwords are left out too, since the profile list would keep them as plain text. Cookies go into the new profiles in the background, one by one, each with a line in the log. REST: `POST /profiles/import-file` with the file in base64 (`dry_run: true` only reports).

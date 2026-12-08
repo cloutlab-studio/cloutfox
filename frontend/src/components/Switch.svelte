@@ -40,7 +40,7 @@
     flex: none;
     width: 52px;
     height: 28px;
-    border: 2px solid var(--t-line);
+    border: 2px solid var(--t-key);
     background: var(--t-bg-2);
     transition: background-color var(--t-dur-fast) linear;
   }
@@ -57,6 +57,7 @@
     background: var(--t-accent);
   }
   input:checked + .track .knob {
+    background: var(--t-on-accent);
     transform: translateX(24px) rotate(90deg);
   }
   input:focus-visible + .track {

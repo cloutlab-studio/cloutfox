@@ -71,7 +71,7 @@
     font-weight: 600;
   }
   .bad .act {
-    color: #ff7a8c;
+    color: var(--rail-error);
   }
   .params {
     overflow-wrap: anywhere;

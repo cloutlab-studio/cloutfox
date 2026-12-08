@@ -253,7 +253,8 @@
   .preview {
     margin: -4px 0 0;
     padding: 6px 10px;
-    background: var(--t-fg);
+    border: 1px solid var(--rail-line);
+    background: var(--rail);
     color: var(--t-accent);
     font-size: 12px;
     overflow: hidden;
@@ -272,11 +273,11 @@
     gap: 4px;
     min-width: 0;
     padding: 10px 10px 8px;
-    border: 2px solid var(--t-line);
+    border: 2px solid var(--t-key);
     background: var(--t-surface);
     color: var(--t-fg);
     text-align: left;
-    box-shadow: 0 0 0 var(--t-line);
+    box-shadow: 0 0 0 var(--t-key);
     transition:
       transform var(--t-dur-fast) var(--t-ease-out),
       box-shadow var(--t-dur-fast) var(--t-ease-out),
@@ -284,15 +285,16 @@
   }
   .source:hover {
     transform: translate(-2px, -2px);
-    box-shadow: var(--t-hard-sm);
+    box-shadow: 4px 4px 0 var(--t-key);
   }
   .source:active {
     transform: none;
-    box-shadow: 0 0 0 var(--t-line);
+    box-shadow: 0 0 0 var(--t-key);
   }
   .source.on {
     background: var(--t-accent);
-    box-shadow: var(--t-hard-sm);
+    color: var(--t-on-accent);
+    box-shadow: 4px 4px 0 var(--t-key);
     transform: translate(-2px, -2px);
   }
   .source:focus-visible {
@@ -339,7 +341,8 @@
     color: var(--t-muted);
   }
   .on .formats {
-    color: var(--t-fg);
+    color: var(--t-on-accent);
+    opacity: 0.72;
   }
   .how {
     margin: 0;

@@ -3,6 +3,7 @@ import asyncio
 import pytest
 
 from src.services.browser.control import ControlError, PageController, _check_files, _check_url
+from src.services.browser.start_page import is_marked
 
 
 @pytest.mark.parametrize(
@@ -197,6 +198,16 @@ def test_pause_bounds():
         run(c.pause(0))
     with pytest.raises(ControlError):
         run(c.pause(60_001))
+
+
+def test_pages_created_by_the_controller_are_marked_for_the_start_page():
+    c = PageController(FakeContext(0))
+    run(c.dispatch("navigate", {"url": "example.com"}))
+    assert is_marked(c._context.pages[-1])
+
+    c = PageController(FakeContext())
+    run(c.dispatch("tab_new", {}))
+    assert is_marked(c._context.pages[-1])
 
 
 def test_shutdown_needs_the_token_and_calls_back():

@@ -309,6 +309,7 @@
   }
   .more:hover .label {
     background: var(--t-accent);
+    color: var(--t-on-accent);
   }
   .extra {
     display: grid;

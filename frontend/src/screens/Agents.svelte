@@ -200,8 +200,9 @@
   }
   .endpoint {
     padding: 4px 8px;
-    background: var(--t-fg);
+    background: var(--rail);
     color: var(--t-accent);
+    border: 1px solid var(--rail-line);
   }
   .health {
     padding: 4px 8px;
@@ -248,6 +249,7 @@
     width: 30px;
     height: 30px;
     background: var(--t-accent);
+    color: var(--t-on-accent);
     border: 2px solid var(--t-line);
     font: 900 16px var(--font-display);
     transform: rotate(-6deg);
@@ -270,20 +272,21 @@
   }
   .clients button {
     padding: 8px 14px;
-    border: 2px solid var(--t-line);
+    border: 2px solid var(--t-key);
     background: var(--t-surface);
     font: 600 12px var(--font-mono);
-    box-shadow: 3px 3px 0 var(--t-line);
+    box-shadow: 3px 3px 0 var(--t-key);
     transition:
       transform var(--t-dur) var(--t-ease),
       box-shadow var(--t-dur) var(--t-ease);
   }
   .clients button:hover {
     transform: translate(-2px, -2px);
-    box-shadow: 5px 5px 0 var(--t-line);
+    box-shadow: 5px 5px 0 var(--t-key);
   }
   .clients button.on {
     background: var(--t-accent);
+    color: var(--t-on-accent);
     transform: translate(3px, 3px);
     box-shadow: none;
   }
@@ -330,5 +333,6 @@
   .prompt:hover {
     border-style: solid;
     background: var(--t-accent);
+    color: var(--t-on-accent);
   }
 </style>

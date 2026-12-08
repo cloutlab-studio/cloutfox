@@ -21,12 +21,14 @@ from pathlib import Path
 
 from ...core.logging import get_logger
 from ...core.strings import get_string
+from . import engine_progress
 
 logger = get_logger("browser.camoufox_fetch")
 
 _POLL_SECONDS = 1.0
 # Progress bars and download speeds: one line per step is enough for the log.
 _NOISE = re.compile(r"\d+(\.\d+)?%|\d+(\.\d+)?\s*[kMG]i?B/s")
+_PROGRESS = re.compile(r"PROGRESS (\d+) (\d+)")
 
 _lock = threading.Lock()
 _thread: threading.Thread | None = None
@@ -55,8 +57,9 @@ def lock_path() -> Path:
 
 def _download(say: Callable[[str], None]) -> None:
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+    script = Path(__file__).with_name("camoufox_fetch_cli.py")
     proc = subprocess.Popen(
-        [sys.executable, "-m", "camoufox", "fetch"],
+        [sys.executable, str(script)],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         stdin=subprocess.DEVNULL,
@@ -65,15 +68,20 @@ def _download(say: Callable[[str], None]) -> None:
         errors="replace",
         creationflags=flags,
         # Wide enough that its console output does not wrap paths and URLs.
-        env={**os.environ, "COLUMNS": "400"},
+        env={**os.environ, "COLUMNS": "400", "PYTHONUNBUFFERED": "1"},
     )
     assert proc.stdout is not None
-    for raw in proc.stdout:
-        for line in raw.replace("\r", "\n").splitlines():
-            line = line.strip()
-            if line and not _NOISE.search(line):
-                say(line)
-    proc.wait()
+    try:
+        for raw in proc.stdout:
+            for line in raw.replace("\r", "\n").splitlines():
+                line = line.strip()
+                if progress := _PROGRESS.fullmatch(line):
+                    engine_progress.report("camoufox", int(progress[1]), int(progress[2]))
+                elif line and not _NOISE.search(line):
+                    say(line)
+        proc.wait()
+    finally:
+        engine_progress.clear("camoufox")
 
 
 def ensure(say: Callable[[str], None]) -> None:

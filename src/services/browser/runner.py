@@ -12,7 +12,7 @@ sys.path.insert(
 from camoufox.async_api import AsyncCamoufox
 
 from src.core.config import HEADLESS, RESTORE_TABS
-from src.services.browser import camoufox_fetch, control, launch_opts, session, warmup
+from src.services.browser import camoufox_fetch, control, launch_opts, session, start_page, warmup
 from src.services.browser.fingerprint import load_or_create
 from src.services.proxy.geo_check import requests_proxy_url
 from src.utils.proxy_parser import parse_proxy
@@ -70,6 +70,8 @@ async def restore_tabs(context: object, urls: list[str]) -> int:
         return 0
     first = context.pages[0] if context.pages else await context.new_page()
     pages = [first] + [await context.new_page() for _ in urls[1:]]
+    for page in pages:
+        start_page.mark(page)
 
     async def go(page: object, url: str) -> None:
         try:
@@ -82,14 +84,20 @@ async def restore_tabs(context: object, urls: list[str]) -> int:
     return len(urls)
 
 
-async def open_first_tabs(context: object, profile_dir: str, start_urls: list[str]) -> None:
-    """Reopen last session's tabs; without any, open the profile's start URLs."""
+async def open_first_tabs(context: object, profile_dir: str, start_urls: list[str]) -> int:
+    """Reopen last session's tabs; without any, open the profile's start URLs.
+
+    Returns how many tabs were opened, so the runner knows whether the browser
+    still needs the search page."""
     restored = await restore_tabs(context, session.load(profile_dir)) if RESTORE_TABS else 0
     if restored:
         _safe_print(f"Restored {restored} tab(s)")
-    elif start_urls:
-        await restore_tabs(context, start_urls)
+        return restored
+    if start_urls:
+        opened = await restore_tabs(context, start_urls)
         _safe_print(f"Opened {len(start_urls)} start page(s)")
+        return opened
+    return 0
 
 
 async def snapshot_tabs(context: object, profile_dir: str, stop: asyncio.Event) -> None:
@@ -192,6 +200,11 @@ async def run_browser(
     warmup_urls = warmup.urls_from(opts)
     # A warm-up's tabs are not the person's session: neither restored nor saved.
     keep_tabs = RESTORE_TABS and not warmup_urls
+    sp = (
+        start_page.from_options(opts.get("start_page"), profile_name, _safe_print)
+        if not warmup_urls and not HEADLESS
+        else None
+    )
 
     launch_config = {
         "headless": HEADLESS,
@@ -243,8 +256,9 @@ async def run_browser(
         async with AsyncCamoufox(**launch_config) as context:
             if not context.pages:
                 await context.new_page()
+            opened = 0
             if not warmup_urls:
-                await open_first_tabs(context, profile_dir, opts.get("start_urls") or [])
+                opened = await open_first_tabs(context, profile_dir, opts.get("start_urls") or [])
 
             close_event = asyncio.Event()
 
@@ -262,8 +276,15 @@ async def run_browser(
             context.on("close", lambda: close_event.set())
 
             control_runner, port, token = await control.serve(
-                context, _shutdown.set, control.download_dir_for(profile_name)
+                context, _shutdown.set, control.download_dir_for(profile_name), start_page=sp
             )
+            if sp is not None:
+                if not opened:
+                    try:
+                        await sp.open_first(context, port)
+                    except Exception as e:
+                        _safe_print(f"Start page: {type(e).__name__}: {_compact_error(e, 200)}")
+                sp.watch(context, port)
             # CONTROL must precede BROWSER_STARTED: the launcher reports the
             # profile ready on BROWSER_STARTED and callers may control it at once.
             _safe_print(f"CONTROL:{port}:{token}")

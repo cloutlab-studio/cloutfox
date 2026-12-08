@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from chrome_engine import fetch
 from chrome_engine.engine import ChromeEngine
 from src.core.config import HEADLESS, RESTORE_TABS
-from src.services.browser import control, launch_opts, session, warmup
+from src.services.browser import control, launch_opts, session, start_page, warmup
 from src.services.browser.runner import open_first_tabs, snapshot_tabs
 
 _shutdown = asyncio.Event()
@@ -79,6 +79,11 @@ async def run_browser(
     warmup_urls = warmup.urls_from(opts)
     # A warm-up's tabs are not the person's session: neither restored nor saved.
     keep_tabs = RESTORE_TABS and not warmup_urls
+    sp = (
+        start_page.from_options(opts.get("start_page"), profile_name, _say)
+        if not warmup_urls and not HEADLESS
+        else None
+    )
     extensions = ",".join(opts.get("extensions") or [])
     engine = ChromeEngine(
         profile_dir,
@@ -123,8 +128,9 @@ async def run_browser(
             _say(launch_opts.geo_line(engine.geo.ip, engine.geo.country))
         if not context.pages:
             await context.new_page()
+        opened = 0
         if not warmup_urls:
-            await open_first_tabs(context, profile_dir, opts.get("start_urls") or [])
+            opened = await open_first_tabs(context, profile_dir, opts.get("start_urls") or [])
 
         close_event = asyncio.Event()
 
@@ -141,8 +147,15 @@ async def run_browser(
         context.on("close", lambda _: close_event.set())
 
         control_runner, port, token = await control.serve(
-            context, _shutdown.set, control.download_dir_for(profile_name)
+            context, _shutdown.set, control.download_dir_for(profile_name), start_page=sp
         )
+        if sp is not None:
+            if not opened:
+                try:
+                    await sp.open_first(context, port)
+                except Exception as e:
+                    _say(f"Start page: {type(e).__name__}: {_compact(e)}")
+            sp.watch(context, port)
         # CONTROL must precede BROWSER_STARTED (see the Camoufox runner).
         _say(f"CONTROL:{port}:{token}")
         _say("BROWSER_STARTED")

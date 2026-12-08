@@ -4,19 +4,29 @@ import re
 import pytest
 
 from src.core import config
-from src.core.strings import STRINGS
+from src.core.strings import LANGUAGES, STRINGS
 
 SRC = pathlib.Path(__file__).resolve().parents[1] / "src"
 
 
-def test_languages_have_same_keys():
-    assert set(STRINGS["ru"]) == set(STRINGS["en"])
+OTHERS = [code for code in STRINGS if code != "en"]
 
 
-def test_placeholders_match_between_languages():
+def test_every_language_is_in_the_menu():
+    assert list(LANGUAGES) == list(STRINGS)
+    assert next(iter(LANGUAGES)) == "en"
+
+
+@pytest.mark.parametrize("code", OTHERS)
+def test_languages_have_same_keys(code):
+    assert set(STRINGS[code]) == set(STRINGS["en"])
+
+
+@pytest.mark.parametrize("code", OTHERS)
+def test_placeholders_match_between_languages(code):
     field = re.compile(r"{(\w+)}")
     for key, en in STRINGS["en"].items():
-        assert set(field.findall(en)) == set(field.findall(STRINGS["ru"][key])), key
+        assert set(field.findall(en)) == set(field.findall(STRINGS[code][key])), key
 
 
 def test_every_used_key_exists():
@@ -41,20 +51,12 @@ def test_every_key_the_panel_uses_exists():
     assert not missing, f"panel keys missing from STRINGS: {sorted(missing)}"
 
 
-@pytest.mark.parametrize(
-    ("env", "expected"),
-    [
-        ({"LANG": "ru_RU.UTF-8"}, "ru"),
-        ({"LANG": "en_US.UTF-8"}, "en"),
-        ({"LC_ALL": "de_DE.UTF-8", "LANG": "ru_RU.UTF-8"}, "en"),
-        ({"LC_MESSAGES": "ru_UA.UTF-8"}, "ru"),
-        ({}, "en"),
-    ],
-)
-def test_system_language(monkeypatch, env, expected):
-    monkeypatch.setattr(config.sys, "platform", "linux")
-    for key in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        monkeypatch.delenv(key, raising=False)
-    for key, value in env.items():
-        monkeypatch.setenv(key, value)
-    assert config.system_language() == expected
+def test_english_by_default(monkeypatch):
+    import importlib
+
+    monkeypatch.delenv("CLOUTFOX_LANG", raising=False)
+    monkeypatch.setenv("LANG", "ru_RU.UTF-8")
+    try:
+        assert importlib.reload(config).LANGUAGE == "en"
+    finally:
+        importlib.reload(config)

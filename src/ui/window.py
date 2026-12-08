@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from ..core.container import Container
 from ..core.logging import get_logger
 from ..core.strings import get_string
+from . import appearance
 from . import instance as instance_mod
 from .bridge import Bridge
 from .push import Pump
@@ -324,6 +325,7 @@ class Window:
             )
         _expose_gc()
         _qt_app()
+        appearance.probe_system_theme()
         _quit_on_sigterm()
         window = webview.create_window(
             get_string("window_title"),
@@ -332,7 +334,7 @@ class Window:
             width=1400,
             height=860,
             min_size=(1180, 680),
-            background_color="#F5F0E1",
+            background_color=appearance.background_for(self.c.settings.current.theme),
             text_select=True,
         )
         window._callbacks = _Callbacks(window._callbacks)

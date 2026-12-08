@@ -1,7 +1,21 @@
-// Strings come from src/core/strings/ (en.py and ru.py); the page
+// Strings come from src/core/strings/ (one module per language); the page
 // gets the active table at boot and after a language switch.
 
-const state = $state({ table: {} as Record<string, string>, language: "ru" });
+type LanguageOption = { value: string; label: string };
+
+const state = $state({
+  table: {} as Record<string, string>,
+  language: "en",
+  languages: [] as LanguageOption[],
+});
+
+export function setLanguages(list: LanguageOption[]): void {
+  state.languages = list;
+}
+
+export function languages(): LanguageOption[] {
+  return state.languages;
+}
 
 export function setStrings(language: string, table: Record<string, string>): void {
   state.language = language;

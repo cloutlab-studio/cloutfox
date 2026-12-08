@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="{lang}" data-theme="{theme}" data-motion="{motion}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>{title}</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="start.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img class="fox" src="icon.png" alt="">
+      <span class="wordmark">CloutFox</span>
+    </div>
+    <span class="tag">{label}</span>
+  </header>
+  <main class="main">
+    <div class="profile">
+      <span class="label">{profile_label}</span>
+      <span class="name" title="{profile}">{profile}</span>
+    </div>
+    <h1 class="heading" id="title">{heading}</h1>
+    <form class="search" action="{default_url}" method="get" autocomplete="off" accept-charset="utf-8" aria-labelledby="title">
+      <label class="sr-only" for="q">{heading}</label>
+      <input class="q" id="q" name="q" type="search" placeholder="{placeholder}" autofocus
+             spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="search"
+             aria-describedby="hint">
+      <div class="engines">
+        <button class="engine{default_class}" type="submit" formaction="{default_url}">{default_label}</button>
+        <button class="engine{other_class}" type="submit" formaction="{other_url}">{other_label}</button>
+      </div>
+    </form>
+    <p class="hint" id="hint">{enter_hint}<span class="sep">·</span>{address_hint}</p>
+  </main>
+  <footer class="foot">CloutFox<span class="sep">·</span>{subtitle}</footer>
+</body>
+</html>

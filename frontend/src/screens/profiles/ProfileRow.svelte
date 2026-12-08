@@ -122,7 +122,7 @@
     gap: 12px;
     min-height: 64px;
     padding: 0 16px 0 14px;
-    border-bottom: 1px solid var(--t-line);
+    border-bottom: 1px solid var(--row-line);
     background: var(--t-surface);
     animation: rise 0.42s var(--t-ease) backwards;
     transition: background-color 0.12s linear;
@@ -176,7 +176,7 @@
     place-items: center;
     width: 20px;
     height: 20px;
-    background: var(--t-fg);
+    background: var(--rail);
     color: var(--t-accent);
   }
   .name {
@@ -190,7 +190,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    background-image: linear-gradient(var(--t-accent), var(--t-accent));
+    background-image: linear-gradient(var(--name-mark), var(--name-mark));
     background-size: 0 45%;
     background-position: 0 85%;
     background-repeat: no-repeat;

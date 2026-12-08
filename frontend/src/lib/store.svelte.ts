@@ -3,6 +3,7 @@ import { py, type HelpRequest, type LogLine, type Options, type Row, type Settin
 import { setStrings } from "./i18n.svelte";
 import { applyMotion } from "./motion";
 import { configure, play } from "./sound";
+import { applyTheme, type ThemeChoice } from "./theme";
 
 export type Page = "profiles" | "log" | "agents" | "settings";
 
@@ -20,10 +21,12 @@ export const app = $state({
   log: [] as LogLine[],
   settings: null as Settings | null,
   options: null as Options | null,
+  theme: "light" as "light" | "dark",
   version: "",
   platform: "",
   update: null as import("./bridge").UpdateInfo | null,
   installed: null as string | null,
+  downloads: [] as import("./bridge").EngineDownload[],
   // Bumped when the list should cascade in again (new filter, first load).
   wave: 0,
 });
@@ -65,6 +68,7 @@ export function refresh(): Promise<void> {
       app.master = snap.master;
       app.update = snap.update;
       app.installed = snap.installed;
+      app.downloads = snap.downloads ?? [];
       const names = new Set(snap.profiles.map((r) => r.name));
       for (const n of selected) if (!names.has(n)) selected.delete(n);
       if (!app.loaded) {
@@ -86,6 +90,12 @@ export function applySettings(s: Settings): void {
   app.settings = s;
   configure(s.sound, s.sound_volume);
   applyMotion(s.motion, s.cursor);
+  app.theme = applyTheme(s.theme);
+}
+
+/** Paint a theme at once, before the bridge writes it down. */
+export function previewTheme(choice: ThemeChoice, at?: { x: number; y: number }): void {
+  app.theme = applyTheme(choice, true, at);
 }
 
 export async function saveSettings(changes: Partial<Settings>): Promise<string | undefined> {
@@ -93,6 +103,31 @@ export async function saveSettings(changes: Partial<Settings>): Promise<string |
   if (result.error) return result.error;
   applySettings(result as Settings);
   return undefined;
+}
+
+let themeQueue: Promise<void> = Promise.resolve();
+
+/**
+ * Theme writes go one at a time in click order: pywebview runs bridge calls in
+ * their own threads, and two clicks could otherwise land in settings.json in
+ * the opposite order. Every success is applied, so the last click wins.
+ */
+export function saveTheme(choice: ThemeChoice): Promise<string | undefined> {
+  let error: string | undefined;
+  const run = themeQueue.then(async () => {
+    try {
+      const result = await py().settings_update({ theme: choice });
+      if (result.error) {
+        error = result.error;
+        return;
+      }
+      applySettings(result as Settings);
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+  });
+  themeQueue = run.catch(() => undefined);
+  return run.then(() => error);
 }
 
 export async function setLanguage(code: string): Promise<void> {

@@ -273,6 +273,11 @@ class BrowserLauncher:
 
             try:
                 opts = {**(self.launch_options() if self.launch_options else {}), **(extra or {})}
+                if profile.temporary:
+                    opts = {
+                        **opts,
+                        "start_page": {**(opts.get("start_page") or {}), "enabled": False},
+                    }
                 if urls := warmup.urls_from(opts):
                     self._report_warmup(profile.name, 0, len(urls))
                 proxy = None

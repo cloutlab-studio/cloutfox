@@ -116,7 +116,8 @@
       box-shadow 0.3s var(--t-ease);
   }
   .cursor-ring.hover span {
-    background: rgb(255 225 77 / 0.55);
+    background: var(--cursor-tint);
+    box-shadow: 4px 4px 0 var(--cursor-hover-shadow);
     transform: scale(1.35) rotate(45deg);
   }
   .cursor-ring.down span {

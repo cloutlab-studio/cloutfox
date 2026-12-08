@@ -28,9 +28,10 @@
   .launch {
     width: 120px;
     height: 34px;
-    border: 2px solid var(--t-line);
+    border: 2px solid var(--t-key);
     background: var(--t-accent);
-    box-shadow: 3px 3px 0 var(--t-line);
+    color: var(--t-on-accent);
+    box-shadow: 3px 3px 0 var(--t-key);
     font: 600 11.5px/1 var(--font-mono);
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -49,7 +50,7 @@
   .launch:hover:not(:disabled) {
     background: var(--t-accent-2);
     transform: translate(-2px, -2px);
-    box-shadow: 5px 5px 0 var(--t-line);
+    box-shadow: 5px 5px 0 var(--t-key);
   }
   .launch:active:not(:disabled) {
     transform: translate(3px, 3px);
@@ -62,7 +63,7 @@
   }
   .stop:hover:not(:disabled) {
     background: var(--live);
-    color: #fff;
+    color: var(--on-live);
   }
   .loading {
     background: var(--t-surface);

@@ -56,6 +56,8 @@ export function mockApi(): Api {
   for (let i = 1; i <= 14; i++) rows.push(row(`batch-${String(i).padStart(2, "0")}`, { tags: ["batch"], proxy: `192.0.2.${40 + i}:8000`, scheme: "http" }));
   const settings: Settings = {
     geo_guard: false,
+    search_page: true,
+    search_engine: "duckduckgo",
     backup_dir: "",
     backup_hours: 0,
     backup_keep: 7,
@@ -67,20 +69,22 @@ export function mockApi(): Api {
     update_skipped: "",
     warmup_sites: ["google.com", "wikipedia.org", "bbc.com"],
     warmup_count: 10,
-    language: "ru",
+    language: "en",
     sound: true,
     sound_volume: 60,
     motion: "system",
+    theme: "system",
     cursor: true,
   };
   const ok = async () => ({});
   const api: Partial<Api> = {
     boot: async () => {
       const strings = await fetch("/mock-strings.json").then((r) => (r.ok ? r.json() : ru)).catch(() => ru);
-      return { locked: location.hash === "#lock", language: "ru", strings, settings, version: "dev", platform: "linux", panel_restarts: 0 };
+      const system_theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      return { locked: location.hash === "#lock", language: "en", languages: [{ value: "en", label: "English" }, { value: "ru", label: "Русский" }], strings, settings, system_theme, version: "dev", platform: "linux", panel_restarts: 0 };
     },
-    unlock: async (pw) => (pw === "pass" ? {} : { error: "Неверный пароль" }),
-    unlock_recovery: async () => ({ error: "Ключ восстановления не подходит" }),
+    unlock: async (pw) => (pw === "pass" ? {} : { error: "Wrong password" }),
+    unlock_recovery: async () => ({ error: "The recovery key does not match" }),
     start: ok,
     snapshot: async () => ({
       profiles: rows,
@@ -88,6 +92,7 @@ export function mockApi(): Api {
       master: false,
       update: null,
       installed: null,
+      downloads: location.hash === "#download" ? [{ engine: "camoufox", done: 612368384, total: 1294875941, percent: 47 }] : [],
     }),
     log_history: async () => [
       { id: 1, at: "14:05:01", text: "Запускаю shop-facebook-01..." },

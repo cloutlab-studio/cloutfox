@@ -97,7 +97,7 @@
   }
   .overall.fail {
     background: var(--error);
-    color: var(--t-surface);
+    color: var(--on-error);
   }
   .items {
     margin: 0;
@@ -139,7 +139,7 @@
     background: var(--warn-tint);
   }
   .fail .tag {
-    color: var(--t-surface);
+    color: var(--on-error);
     background: var(--error);
     border-color: var(--error);
   }
@@ -153,7 +153,7 @@
     overflow-wrap: anywhere;
   }
   .fail .detail {
-    color: var(--error-deep);
+    color: var(--error);
   }
   .pages {
     display: grid;

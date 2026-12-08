@@ -25,7 +25,7 @@
     place-items: center;
     width: 22px;
     height: 22px;
-    background: var(--t-fg);
+    background: var(--rail);
     color: var(--t-accent);
     font: 900 14px var(--font-display);
     transform: rotate(-6deg);

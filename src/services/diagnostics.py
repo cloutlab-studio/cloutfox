@@ -19,7 +19,7 @@ import time
 import zipfile
 from typing import Any
 
-from ..core import config
+from ..core import config, strings
 from ..core.logging import get_logger
 from ..models.profile import Profile
 
@@ -161,7 +161,7 @@ def environment(container: Any, panel: dict | None = None) -> dict[str, Any]:
             "version": platform.version(),
             "machine": platform.machine(),
             "processor": platform.processor(),
-            "language": config.LANGUAGE,
+            "language": strings.current_language(),
         },
         "paths": {
             "cwd": os.getcwd(),

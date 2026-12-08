@@ -14,6 +14,7 @@ import pathlib
 from urllib.parse import urlparse
 
 from ...core.logging import get_logger
+from .start_page import is_start_url
 
 logger = get_logger("browser.session")
 
@@ -28,7 +29,11 @@ def tabs_path(profile_dir: str) -> pathlib.Path:
 
 def restorable(urls: list[str]) -> list[str]:
     """Keep the URLs worth reopening: http(s) only, at most MAX_TABS."""
-    kept = [u for u in urls if isinstance(u, str) and urlparse(u).scheme in _RESTORABLE_SCHEMES]
+    kept = [
+        u
+        for u in urls
+        if isinstance(u, str) and urlparse(u).scheme in _RESTORABLE_SCHEMES and not is_start_url(u)
+    ]
     return kept[:MAX_TABS]
 
 

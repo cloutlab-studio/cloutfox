@@ -41,7 +41,7 @@
     max-height: calc(100vh - 64px);
     display: flex;
     flex-direction: column;
-    border: var(--t-border-w) solid var(--t-line);
+    border: var(--t-border-w) solid var(--t-key);
     background: var(--t-surface);
     box-shadow: var(--t-hard-lg);
     animation: pop 0.42s var(--t-ease);
@@ -59,13 +59,18 @@
     padding: 20px 20px 14px 24px;
     border-bottom: var(--t-border-w) solid var(--t-line);
     background: var(--t-accent);
+    color: var(--t-on-accent);
+    --ib-color: var(--t-on-accent);
   }
   .danger header {
     background: var(--error);
-    color: #fff;
+    color: var(--on-error);
+    --ib-color: var(--on-error);
   }
   .alert header {
     background: var(--t-accent-2);
+    color: var(--t-on-accent);
+    --ib-color: var(--t-on-accent);
   }
   .titles {
     flex: 1;

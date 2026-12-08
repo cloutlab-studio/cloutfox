@@ -61,7 +61,7 @@
     height: 20px;
     display: grid;
     place-items: center;
-    border: 2px solid var(--t-line);
+    border: 2px solid var(--t-key);
     background: var(--t-surface);
     transition:
       background-color var(--t-dur-fast) linear,
@@ -71,7 +71,7 @@
     width: 14px;
     height: 14px;
     fill: none;
-    stroke: var(--t-fg);
+    stroke: var(--t-on-accent);
     stroke-width: 2.6;
     stroke-linecap: square;
     stroke-dasharray: 16;
@@ -92,7 +92,7 @@
     outline-offset: 2px;
   }
   .cb:hover .box {
-    box-shadow: 2px 2px 0 var(--t-line);
+    box-shadow: 2px 2px 0 var(--t-key);
   }
   .text {
     font-size: 14px;

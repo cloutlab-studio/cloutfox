@@ -6,6 +6,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from .. import probe
+from ..start_page import mark
 from .common import (
     ControlError,
 )
@@ -107,6 +108,7 @@ class StorageMixin:
         timezone), read in a background about:blank tab that no site sees."""
         current = await self._page()
         tab = await self._context.new_page()
+        mark(tab)
         try:
             return {"probe": await tab.evaluate(probe.script())}
         finally:

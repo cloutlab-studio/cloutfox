@@ -2,29 +2,56 @@
   import Button from "../../components/Button.svelte";
   import Field from "../../components/Field.svelte";
   import Segmented from "../../components/Segmented.svelte";
+  import Select from "../../components/Select.svelte";
   import Switch from "../../components/Switch.svelte";
-  import { language, t } from "../../lib/i18n.svelte";
+  import { language, languages, t } from "../../lib/i18n.svelte";
   import { play, type Voice } from "../../lib/sound";
-  import { app, saveSettings, setLanguage } from "../../lib/store.svelte";
+  import { app, previewTheme, saveSettings, saveTheme, setLanguage } from "../../lib/store.svelte";
+  import type { ThemeChoice } from "../../lib/theme";
+  import { toast } from "../../lib/toast.svelte";
   import Section from "./Section.svelte";
 
   let { index }: { index: number } = $props();
   const s = $derived(app.settings!);
   let volume = $state(app.settings?.sound_volume ?? 60);
+  let theme = $state<ThemeChoice>((app.settings?.theme ?? "system") as ThemeChoice);
   const voices: Voice[] = ["launch", "live", "stop", "done", "error", "help"];
   let demo = 0;
+
+  $effect(() => {
+    theme = (s.theme ?? "system") as ThemeChoice;
+  });
+
+  async function changeTheme(value: string): Promise<void> {
+    const choice = value as ThemeChoice;
+    previewTheme(choice);
+    const error = await saveTheme(choice);
+    if (error) {
+      const fallback = (app.settings?.theme ?? "system") as ThemeChoice;
+      theme = fallback;
+      previewTheme(fallback);
+      toast(error, "error");
+    }
+  }
 </script>
 
 <Section title={t("settings_interface")} icon="sparkle" {index}>
+  <Field label={t("ui_theme")}>
+    <div data-theme-control>
+      <Segmented
+        bind:value={theme}
+        options={[
+          { value: "system", label: t("theme_system") },
+          { value: "light", label: t("theme_light") },
+          { value: "dark", label: t("theme_dark") },
+        ]}
+        onchange={changeTheme}
+      />
+    </div>
+  </Field>
+  <p class="hint">{t("ui_theme_hint")}</p>
   <Field label={t("ui_language")}>
-    <Segmented
-      value={language()}
-      options={[
-        { value: "ru", label: "Русский" },
-        { value: "en", label: "English" },
-      ]}
-      onchange={(v) => setLanguage(v)}
-    />
+    <Select value={language()} options={languages()} onchange={(v) => setLanguage(v)} />
   </Field>
   <Switch checked={s.sound} label={t("ui_sound")} onchange={(v) => saveSettings({ sound: v })} />
   <p class="hint">{t("ui_sound_hint")}</p>

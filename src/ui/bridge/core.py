@@ -11,10 +11,11 @@ from collections.abc import Callable
 from typing import Any
 
 from ...core.container import Container
-from ...core.strings import STRINGS, current_language, get_string, set_language
+from ...core.strings import LANGUAGES, STRINGS, current_language, get_string, set_language
 from ...models.profile import STATUSES, Profile
 from ...services.browser import (
     camoufox_fetch,
+    engine_progress,
     extensions,
     fingerprint,
 )
@@ -28,6 +29,7 @@ from ...utils.validation import (
     validate_timezone,
     validate_urls,
 )
+from .. import appearance
 from ..runtime import Runtime
 from .browsers import BrowsersMixin
 from .common import (
@@ -41,6 +43,21 @@ from .common import (
 from .profiles import ProfilesMixin
 from .security import SecurityMixin
 from .settings import SettingsMixin
+
+
+def _start_folder() -> str:
+    """Where file dialogs open: Downloads when there is one, else the home folder."""
+    home = pathlib.Path.home()
+    downloads = home / "Downloads"
+    if sys.platform.startswith("linux"):
+        # Localized desktops name it differently ("Загрузки"); xdg-user-dirs knows.
+        with contextlib.suppress(OSError, ValueError):
+            text = (home / ".config" / "user-dirs.dirs").read_text(encoding="utf-8")
+            for line in text.splitlines():
+                key, _, value = line.partition("=")
+                if key.strip() == "XDG_DOWNLOAD_DIR":
+                    downloads = pathlib.Path(value.strip().strip('"').replace("$HOME", str(home)))
+    return str(downloads if downloads.is_dir() else home)
 
 
 class Bridge(ProfilesMixin, BrowsersMixin, SecurityMixin, SettingsMixin):
@@ -120,6 +137,9 @@ class Bridge(ProfilesMixin, BrowsersMixin, SecurityMixin, SettingsMixin):
     def _dialog(self, kind: int, **kwargs: Any) -> list[str]:
         if self._window is None:
             return []
+        # Without a folder Qt opens the working directory, which is the read-only
+        # install folder in the packages: saving there fails with "access denied".
+        kwargs.setdefault("directory", _start_folder())
         try:
             picked = self._window.create_file_dialog(kind, **kwargs)
         except Exception as e:
@@ -224,8 +244,10 @@ class Bridge(ProfilesMixin, BrowsersMixin, SecurityMixin, SettingsMixin):
         return {
             "locked": self._c.security.locked,
             "language": current_language(),
+            "languages": [{"value": code, "label": name} for code, name in LANGUAGES.items()],
             "strings": strings_table(),
             "settings": self.settings(),
+            "system_theme": appearance.system_theme(),
             "version": VERSION,
             "platform": sys.platform,
             "panel_restarts": self._panel_restarts,
@@ -272,6 +294,7 @@ class Bridge(ProfilesMixin, BrowsersMixin, SecurityMixin, SettingsMixin):
             "master": c.vault.enabled,
             "update": self._update,
             "installed": self._installed_newer(),
+            "downloads": engine_progress.snapshot(),
         }
 
     def log_history(self) -> list[dict]:

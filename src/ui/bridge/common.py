@@ -18,9 +18,12 @@ WARMUP_COUNTS = (3, 5, 10, 15, 20, 30)
 BACKUP_HOURS = (0, 6, 12, 24, 72, 168)
 BACKUP_KEEP = (3, 7, 14, 30)
 MOTIONS = ("system", "full", "reduced")
+THEMES = ("system", "light", "dark")
 # Settings the page may change, with their types; the rest go through their own methods.
 _UI_SETTINGS = {
     "geo_guard": bool,
+    "search_page": bool,
+    "search_engine": str,
     "warmup_sites": list,
     "warmup_count": int,
     "backup_hours": int,
@@ -29,6 +32,7 @@ _UI_SETTINGS = {
     "sound": bool,
     "sound_volume": int,
     "motion": str,
+    "theme": str,
     "cursor": bool,
     "folders_closed": list,
     "auto_update_check": bool,

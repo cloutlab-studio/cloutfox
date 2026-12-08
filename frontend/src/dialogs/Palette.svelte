@@ -5,7 +5,8 @@
   import { matches } from "../lib/filters";
   import { t } from "../lib/i18n.svelte";
   import { play } from "../lib/sound";
-  import { app, setFilter, type Page } from "../lib/store.svelte";
+  import { app, previewTheme, saveTheme, setFilter, type Page } from "../lib/store.svelte";
+  import { toast } from "../lib/toast.svelte";
 
   // Ctrl+K: find a profile or an action and run it from the keyboard.
   let { close }: { close: () => void } = $props();
@@ -29,6 +30,19 @@
 
   const go = (page: Page) => () => (app.page = page);
 
+  function toggleTheme(): void {
+    const next = app.theme === "dark" ? "light" : "dark";
+    requestAnimationFrame(() => {
+      previewTheme(next, { x: innerWidth / 2, y: innerHeight / 2 });
+      void saveTheme(next).then((error) => {
+        if (error) {
+          previewTheme(app.settings?.theme ?? "system");
+          toast(error, "error");
+        }
+      });
+    });
+  }
+
   const commands: Item[] = [
     { id: "new", icon: "plus", label: t("new_profile"), hint: "N", run: act.create },
     { id: "bulk", icon: "layers", label: t("bulk_create_title"), run: act.bulkCreate },
@@ -39,6 +53,12 @@
     { id: "log", icon: "log", label: t("activity_log"), run: go("log") },
     { id: "agents", icon: "bot", label: t("nav_agents"), run: go("agents") },
     { id: "settings", icon: "cog", label: t("settings"), run: go("settings") },
+    {
+      id: "theme",
+      icon: app.theme === "dark" ? "sun" : "moon",
+      label: app.theme === "dark" ? t("theme_to_light") : t("theme_to_dark"),
+      run: toggleTheme,
+    },
   ];
 
   const items = $derived.by<Item[]>(() => {
@@ -116,7 +136,7 @@
     align-self: start;
     margin-top: 12vh;
     width: min(640px, calc(100vw - 48px));
-    border: var(--t-border-w) solid var(--t-line);
+    border: var(--t-border-w) solid var(--t-key);
     background: var(--t-surface);
     box-shadow: 10px 10px 0 var(--t-accent);
     animation: pop 0.35s var(--t-ease);
@@ -161,7 +181,12 @@
   }
   button.on {
     background: var(--t-accent);
-    box-shadow: inset 6px 0 0 var(--t-fg);
+    color: var(--t-on-accent);
+    box-shadow: inset 6px 0 0 var(--t-on-accent);
+  }
+  button.on .hint {
+    color: var(--t-on-accent);
+    opacity: 0.72;
   }
   .text {
     flex: 1;

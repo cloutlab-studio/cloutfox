@@ -48,7 +48,7 @@
     padding: 0;
     border: 2px solid transparent;
     background: transparent;
-    color: var(--t-muted);
+    color: var(--ib-color, var(--t-muted));
     transition:
       transform var(--t-dur) var(--t-ease),
       background-color var(--t-dur-fast) linear,
@@ -56,21 +56,21 @@
   }
   .ib:hover:not(:disabled),
   .ib.active {
-    color: var(--t-fg);
-    border-color: var(--t-line);
+    color: var(--t-on-accent);
+    border-color: var(--t-key);
     background: var(--t-accent);
     transform: rotate(-4deg) scale(1.06);
   }
   .ib.danger:hover:not(:disabled) {
     background: var(--error);
-    color: #fff;
+    color: var(--on-error);
   }
   .ib:active:not(:disabled) {
     transform: scale(0.9);
     transition-duration: 0.06s;
   }
   .ib:disabled {
-    color: var(--rule-soft);
+    color: var(--dim);
     cursor: default;
   }
 </style>

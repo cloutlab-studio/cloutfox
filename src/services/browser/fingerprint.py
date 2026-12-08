@@ -14,6 +14,7 @@ from typing import Any
 
 from ...core.config import FINGERPRINT_FILE
 from ...core.logging import get_logger
+from . import zstd_fallback
 
 logger = get_logger("browser.fingerprint")
 
@@ -40,6 +41,7 @@ def load_or_create(profile_dir: str, os_type: str) -> dict[str, Any]:
         except (OSError, ValueError) as e:
             logger.warning("Unreadable fingerprint in %s (%s), regenerating", path, e)
 
+    zstd_fallback.install()
     from camoufox.fingerprints import generate_fingerprint
 
     fingerprint = generate_fingerprint(os=os_type)

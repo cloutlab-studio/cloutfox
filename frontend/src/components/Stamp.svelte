@@ -67,7 +67,7 @@
     position: relative;
     color: var(--live);
     border: 1.5px solid var(--live);
-    background: rgb(255 255 255 / 0.5);
+    background: var(--stamp-bg);
     transform: rotate(-4deg);
     animation: stamp 0.5s var(--t-ease) both;
   }

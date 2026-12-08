@@ -37,8 +37,8 @@
     gap: 10px;
     padding: 10px 12px 10px 18px;
     border: var(--t-border-w) solid var(--t-line);
-    background: var(--t-fg);
-    color: var(--t-bg);
+    background: var(--rail);
+    color: var(--rail-ink);
     box-shadow: 8px 8px 0 var(--t-accent);
     white-space: nowrap;
   }
@@ -53,6 +53,6 @@
     width: 12px;
   }
   .bar :global(.ghost) {
-    color: var(--t-bg);
+    color: var(--rail-ink);
   }
 </style>

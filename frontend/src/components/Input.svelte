@@ -94,7 +94,7 @@
     user-select: text;
   }
   input::placeholder {
-    color: #a39d8a;
+    color: var(--placeholder);
   }
   .mono {
     font-family: var(--font-mono);

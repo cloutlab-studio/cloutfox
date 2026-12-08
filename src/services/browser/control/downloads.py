@@ -7,6 +7,7 @@ import os
 import time
 from typing import Any
 
+from ..start_page import mark
 from .common import (
     KEEP_DOWNLOADS,
     MAX_DOWNLOAD_BYTES,
@@ -99,6 +100,7 @@ class DownloadsMixin:
             raise ControlError("Only http and https URLs can be downloaded")
         current = await self._page()
         tab = await self._context.new_page()
+        mark(tab)
         started: asyncio.Future = asyncio.get_running_loop().create_future()
         tab.on("download", lambda d: started.done() or started.set_result(d))
         try:

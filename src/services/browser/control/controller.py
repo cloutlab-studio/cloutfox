@@ -11,6 +11,7 @@ from collections import deque
 from typing import Any
 
 from .. import challenge, compact
+from ..start_page import mark
 from .common import (
     KEEP_CONSOLE,
     KEEP_DOWNLOADS,
@@ -136,6 +137,7 @@ class PageController(DownloadsMixin, LogsMixin, StorageMixin):
             self._current = pages[-1]
             return self._current
         self._current = await self._context.new_page()
+        mark(self._current)
         return self._current
 
     async def _describe(self, page: Any) -> dict[str, Any]:
@@ -475,6 +477,7 @@ class PageController(DownloadsMixin, LogsMixin, StorageMixin):
 
     async def tab_new(self, url: str | None = None) -> dict[str, Any]:
         self._current = await self._context.new_page()
+        mark(self._current)
         if url:
             await self._current.goto(_check_url(url))
         return await self.tabs()

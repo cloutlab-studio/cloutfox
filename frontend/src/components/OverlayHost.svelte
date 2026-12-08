@@ -30,14 +30,14 @@
     border: 0;
     padding: 0;
     background:
-      repeating-linear-gradient(-45deg, rgb(10 10 10 / 0.08) 0 2px, transparent 2px 9px),
-      rgb(245 240 225 / 0.72);
+      repeating-linear-gradient(-45deg, var(--stripe) 0 2px, transparent 2px 9px),
+      var(--scrim);
     animation: fade 0.25s linear;
   }
   .backdrop.drawer {
     background:
-      repeating-linear-gradient(-45deg, rgb(10 10 10 / 0.06) 0 2px, transparent 2px 9px),
-      rgb(245 240 225 / 0.5);
+      repeating-linear-gradient(-45deg, var(--stripe-soft) 0 2px, transparent 2px 9px),
+      var(--scrim-soft);
   }
   .slot {
     position: absolute;

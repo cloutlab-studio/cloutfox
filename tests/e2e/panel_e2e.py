@@ -59,7 +59,7 @@ ROW = {
 
 def page_script(language: str = "en", version: str = "e2e", cursor: bool = True) -> str:
     """A fake bridge in front of the page: the panel's own screens, no Python."""
-    from src.core.strings import STRINGS
+    from src.core.strings import LANGUAGES, STRINGS
     from src.services import mcp_setup
 
     rows = []
@@ -86,6 +86,7 @@ def page_script(language: str = "en", version: str = "e2e", cursor: bool = True)
         "sound": True,
         "sound_volume": 60,
         "motion": "system",
+        "theme": "light",
         "cursor": cursor,
         "auto_update_check": True,
         "update_asked": True,
@@ -103,8 +104,10 @@ def page_script(language: str = "en", version: str = "e2e", cursor: bool = True)
     boot = {
         "locked": False,
         "language": language,
+        "languages": [{"value": code, "label": name} for code, name in LANGUAGES.items()],
         "strings": STRINGS[language],
         "settings": settings,
+        "system_theme": "light",
         "version": version,
         "platform": "linux",
         "panel_restarts": 0,
@@ -160,7 +163,8 @@ const api = {{
   mcp_connect: async (id) => ({{ok: true, name: id}}),
   update_state: async () => ({{stage: "downloading", version: "9.9.9", percent: 42, done: 90000000, total: 214000000, message: "", error: ""}}),
   update_install: async () => await new Promise((resolve) => setTimeout(() => resolve({{error: "simulated failure"}}), 3000)),
-  set_language: async (code) => ({{language: code, strings: state.boot.strings}})
+  set_language: async (code) => ({{language: code, strings: state.boot.strings}}),
+  settings_update: async (changes) => Object.assign(state.settings, changes)
 }};
 // An unlisted call answers {{}} so a new panel call cannot turn this into a
 // false failure. "then" stays empty: a thenable answer would never resolve.
@@ -269,6 +273,21 @@ def main() -> int:
             )
             assert overflow <= 0, f"the panel scrolls sideways by {overflow}px at 1180x680"
             page.screenshot(path=str(OUT / "panel-small.png"), full_page=False)
+
+            # The rail theme button switches the panel and the Settings control follows.
+            page.locator(".theme").click()
+            page.wait_for_timeout(700)
+            theme = page.evaluate("document.documentElement.dataset.theme")
+            assert theme == "dark", f"the rail theme button left {theme}"
+            body = page.evaluate("getComputedStyle(document.body).backgroundColor")
+            assert body == "rgb(15, 15, 14)", f"the dark page background is {body}"
+            page.screenshot(path=str(OUT / "panel-dark.png"), full_page=False)
+            page.locator(".settings").click()
+            page.wait_for_timeout(400)
+            checked = page.get_by_role("radio", name="Dark", exact=True).is_checked()
+            assert checked, "Settings did not follow the rail theme switch"
+            page.locator(".pages button", has_text="Profiles").click()
+            page.wait_for_selector("text=e2e-profile-01", timeout=10_000)
 
             # The studio cursor is armed by the setting and turns on with the
             # first mouse move, since Windows reports no fine pointer there.

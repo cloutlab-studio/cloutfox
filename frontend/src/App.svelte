@@ -5,12 +5,13 @@
   import Toasts from "./components/Toasts.svelte";
   import { init } from "./lib/bridge";
   import { collectGarbage } from "./lib/gc";
-  import { setStrings, t } from "./lib/i18n.svelte";
+  import { setLanguages, setStrings, t } from "./lib/i18n.svelte";
   import { open } from "./lib/overlay.svelte";
   import { onSystemMotion, watchFocus } from "./lib/motion";
   import { closeTop } from "./lib/overlay.svelte";
   import { panelStats, startHeartbeat } from "./lib/panel";
   import { app, applySettings, opened } from "./lib/store.svelte";
+  import { setSystemTheme, watchSystemTheme } from "./lib/theme";
   import { toast } from "./lib/toast.svelte";
   import UpdatesIntro from "./dialogs/UpdatesIntro.svelte";
   import Lock from "./screens/Lock.svelte";
@@ -33,7 +34,10 @@
     const api = await init();
     const boot = await api.boot();
     setStrings(boot.language, boot.strings);
+    setLanguages(boot.languages ?? []);
+    setSystemTheme(boot.system_theme);
     applySettings(boot.settings);
+    watchSystemTheme(() => app.settings && applySettings(app.settings));
     app.version = boot.version;
     app.platform = boot.platform;
     onSystemMotion(() => app.settings && applySettings(app.settings));

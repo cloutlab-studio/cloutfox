@@ -87,7 +87,7 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    border: 2px solid var(--t-line);
+    border: 2px solid var(--t-key);
     background: var(--t-surface);
     box-shadow: var(--t-hard-sm);
     transform-origin: top right;
@@ -114,13 +114,14 @@
   }
   button:hover:not(:disabled) {
     background: var(--t-accent);
+    color: var(--t-on-accent);
   }
   button.danger:hover:not(:disabled) {
     background: var(--error);
-    color: #fff;
+    color: var(--on-error);
   }
   button:disabled {
-    color: var(--rule-soft);
+    color: var(--dim);
     cursor: default;
   }
   @keyframes unfold {

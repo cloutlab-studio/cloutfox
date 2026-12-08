@@ -54,10 +54,17 @@ DEFAULT_WARMUP_SITES = (
 )
 
 
+# The engines the CloutFox search page can use; the first is the default.
+SEARCH_ENGINES = ("duckduckgo", "google")
+
+
 @dataclass
 class Settings:
     # Refuse a launch when the exit IP's geo does not match what the browser shows.
     geo_guard: bool = False
+    # The CloutFox search page on launch and in new tabs, and its default engine.
+    search_page: bool = True
+    search_engine: str = "duckduckgo"
     # Scheduled backups: folder, every N hours (0 = off), how many to keep.
     backup_dir: str = ""
     backup_hours: int = 0
@@ -66,11 +73,13 @@ class Settings:
     # Cookie warm-up: the shared list of sites and how many one warm-up visits.
     warmup_sites: list = field(default_factory=lambda: list(DEFAULT_WARMUP_SITES))
     warmup_count: int = 10
-    # The panel: language ("" = CLOUTFOX_LANG), sounds, motion and the cursor.
+    # The panel: language ("" = CLOUTFOX_LANG), sounds, motion, theme and the cursor.
     language: str = ""
     sound: bool = True
     sound_volume: int = 60
     motion: str = "system"
+    # "system" follows the OS appearance; light and dark are fixed choices.
+    theme: str = "system"
     cursor: bool = False
     # 3.3.1 turned the studio cursor off for every install once; a choice made after that stays.
     cursor_off_migrated: bool = True
@@ -87,7 +96,7 @@ class Settings:
 
 class SettingsStore:
     def __init__(self, path: str | os.PathLike = SETTINGS_FILE) -> None:
-        self.path = pathlib.Path(path)
+        self.path = pathlib.Path(path).resolve()
         self._lock = threading.Lock()
         self.current = self._load()
 
@@ -110,6 +119,8 @@ class SettingsStore:
         if not isinstance(raw, dict) or not raw.get("cursor_off_migrated"):
             values["cursor"] = False
             values["cursor_off_migrated"] = True
+        if values.get("search_engine") not in SEARCH_ENGINES:
+            values.pop("search_engine", None)
         return Settings(**values)
 
     def reset(self) -> None:

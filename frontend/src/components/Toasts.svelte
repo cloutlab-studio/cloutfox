@@ -37,7 +37,7 @@
     align-items: stretch;
     min-height: 52px;
     padding: 0;
-    border: var(--t-border-w) solid var(--t-line);
+    border: var(--t-border-w) solid var(--t-key);
     background: var(--t-surface);
     box-shadow: var(--t-hard);
     text-align: left;

@@ -48,7 +48,7 @@
     z-index: 300;
     display: grid;
     place-items: center;
-    background: rgb(10 10 10 / 0.62);
+    background: var(--scrim-help);
     animation: fade 0.3s linear;
   }
   .stripes {
@@ -62,7 +62,7 @@
     content: "";
     position: absolute;
     inset: 0 0 0 -79.2px;
-    background: repeating-linear-gradient(-45deg, rgb(255 92 138 / 0.22) 0 14px, transparent 14px 56px);
+    background: repeating-linear-gradient(-45deg, var(--stripe-help) 0 14px, transparent 14px 56px);
     background-size: 79.2px 79.2px;
     animation: slide 1.4s linear infinite;
   }
@@ -72,7 +72,7 @@
     display: grid;
     gap: 14px;
     padding: 30px 32px 28px;
-    border: var(--t-border-w) solid var(--t-line);
+    border: var(--t-border-w) solid var(--t-key);
     background: var(--t-surface);
     box-shadow: 14px 14px 0 var(--t-accent-2);
     animation: slam 0.6s var(--t-ease);
@@ -81,6 +81,7 @@
     justify-self: start;
     padding: 4px 8px;
     background: var(--t-accent-2);
+    color: var(--t-on-accent);
     border: 2px solid var(--t-line);
     font-size: 11px;
     font-weight: 600;

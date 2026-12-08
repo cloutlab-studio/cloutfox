@@ -12,20 +12,21 @@ class Watched(BaseModel):
 
 
 class NavigateRequest(Watched):
-    url: str
+    url: str = Field(max_length=8_000)
     wait_until: Literal["load", "domcontentloaded", "networkidle", "commit"] = "load"
 
 
 class ClickRequest(Watched):
     selector: str = Field(
+        max_length=2_000,
         description="A ref from the snapshot (e12) or a Playwright selector: CSS, text=..., "
-        "role=button[name='...']"
+        "role=button[name='...']",
     )
     timeout: int = Field(10_000, ge=100, le=120_000)
 
 
 class TypeRequest(Watched):
-    selector: str
+    selector: str = Field(max_length=2_000)
     text: str = Field(max_length=20_000)
     submit: bool = Field(False, description="Press Enter after typing")
     clear: bool = Field(True, description="Replace the field's value instead of appending")
@@ -34,8 +35,8 @@ class TypeRequest(Watched):
 
 
 class PressRequest(Watched):
-    key: str = Field(description="Key name such as Enter, Tab, Escape, Control+A")
-    selector: str | None = None
+    key: str = Field(max_length=100, description="Key name such as Enter, Tab, Escape, Control+A")
+    selector: str | None = Field(None, max_length=2_000)
 
 
 class ClickAtRequest(Watched):
@@ -49,26 +50,28 @@ class KeyboardTypeRequest(Watched):
 
 
 class HoverRequest(Watched):
-    selector: str
+    selector: str = Field(max_length=2_000)
     timeout: int = Field(10_000, ge=100, le=120_000)
 
 
 class ScrollRequest(Watched):
     dy: float = Field(600, ge=-20_000, le=20_000, description="Pixels down (negative: up)")
     dx: float = Field(0, ge=-20_000, le=20_000, description="Pixels right (negative: left)")
-    selector: str | None = Field(None, description="Scroll this element into view instead")
+    selector: str | None = Field(
+        None, max_length=2_000, description="Scroll this element into view instead"
+    )
     timeout: int = Field(10_000, ge=100, le=120_000)
 
 
 class SelectRequest(Watched):
-    selector: str
+    selector: str = Field(max_length=2_000)
     values: list[str] = Field(min_length=1, max_length=50, description="Option values or labels")
     timeout: int = Field(10_000, ge=100, le=120_000)
 
 
 class DragRequest(Watched):
-    source: str
-    target: str
+    source: str = Field(max_length=2_000)
+    target: str = Field(max_length=2_000)
     timeout: int = Field(10_000, ge=100, le=120_000)
 
 
@@ -76,6 +79,7 @@ class UploadRequest(BaseModel):
     paths: list[str] = Field(min_length=1, max_length=20, description="Local file paths")
     selector: str = Field(
         "input[type=file]",
+        max_length=2_000,
         description="A file input, or a button that opens the file picker",
     )
     timeout: int = Field(15_000, ge=100, le=120_000)
@@ -91,7 +95,9 @@ class DialogsRequest(BaseModel):
 
 
 class WaitRequest(BaseModel):
-    selector: str | None = Field(None, description="Selector or snapshot ref to wait for")
+    selector: str | None = Field(
+        None, max_length=2_000, description="Selector or snapshot ref to wait for"
+    )
     state: Literal["attached", "detached", "visible", "hidden"] = "visible"
     load_state: Literal["load", "domcontentloaded", "networkidle"] | None = None
     url: str | None = Field(
@@ -107,7 +113,7 @@ class WaitRequest(BaseModel):
 
 
 class FormField(BaseModel):
-    selector: str = Field(description="Snapshot ref (e12) or Playwright selector")
+    selector: str = Field(max_length=2_000, description="Snapshot ref (e12) or Playwright selector")
     value: str = Field(
         max_length=20_000,
         description="Text for inputs; true/false for checkboxes and radios; "
@@ -121,8 +127,12 @@ class FillFormRequest(Watched):
 
 
 class DownloadRequest(BaseModel):
-    url: str | None = Field(None, description="Open this URL in a background tab and save it")
-    selector: str | None = Field(None, description="Click this element and save the download")
+    url: str | None = Field(
+        None, max_length=8_000, description="Open this URL in a background tab and save it"
+    )
+    selector: str | None = Field(
+        None, max_length=2_000, description="Click this element and save the download"
+    )
     timeout: int = Field(60_000, ge=1_000, le=600_000)
     max_chars: int = Field(
         20_000, ge=0, le=200_000, description="Text of a text file to return; 0: none"
@@ -145,4 +155,4 @@ class StorageRequest(BaseModel):
 
 
 class TabNewRequest(BaseModel):
-    url: str | None = None
+    url: str | None = Field(None, max_length=8_000)

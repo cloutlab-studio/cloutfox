@@ -86,10 +86,21 @@ export interface Snapshot {
   update: UpdateInfo | null;
   /** A newer version already on disk (apt or dnf updated it): restart to use it. */
   installed: string | null;
+  /** Browser engines downloading now; percent is -1 while the size is unknown. */
+  downloads: EngineDownload[];
+}
+
+export interface EngineDownload {
+  engine: "camoufox" | "chrome";
+  done: number;
+  total: number;
+  percent: number;
 }
 
 export interface Settings {
   geo_guard: boolean;
+  search_page: boolean;
+  search_engine: "duckduckgo" | "google";
   backup_dir: string;
   backup_hours: number;
   backup_keep: number;
@@ -101,6 +112,7 @@ export interface Settings {
   sound: boolean;
   sound_volume: number;
   motion: "system" | "full" | "reduced";
+  theme: "system" | "light" | "dark";
   cursor: boolean;
   auto_update_check: boolean;
   update_asked: boolean;
@@ -111,8 +123,10 @@ export interface Settings {
 export interface Boot {
   locked: boolean;
   language: string;
+  languages: { value: string; label: string }[];
   strings: Record<string, string>;
   settings: Settings;
+  system_theme: "light" | "dark";
   version: string;
   platform: string;
   panel_restarts: number;

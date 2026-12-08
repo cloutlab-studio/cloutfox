@@ -39,7 +39,7 @@ Open source (MIT), runs on the user's own computer, no account and no per-profil
 
 - Name: **CloutFox**. Keep it.
 - Logo: the fox icon in `src/assets/icon.png` (and `icon.ico`). Keep it.
-- Language: the UI follows the system language (Russian on a Russian system, English elsewhere), with a switch in the panel.
+- Language: English by default on every system; German, Spanish, French, Polish, Russian and Ukrainian are picked in Settings → Interface.
 - Terminology: Russian copy uses the words operators already say (профиль, прокси, куки, отпечаток); product and protocol names stay in English (Camoufox, Chrome, API, MCP, headless).
 
 ## Evidence on Hand

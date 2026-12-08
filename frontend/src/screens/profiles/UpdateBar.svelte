@@ -60,7 +60,7 @@
     padding: 8px 12px;
     border: 2px solid var(--t-line);
     background: var(--t-accent);
-    color: var(--t-fg);
+    color: var(--t-on-accent);
     box-shadow: 4px 4px 0 var(--t-accent-2);
     animation: rise 0.35s var(--t-ease);
   }
@@ -77,6 +77,6 @@
     line-height: 1;
   }
   .x:hover {
-    color: var(--error);
+    color: var(--error-deep);
   }
 </style>

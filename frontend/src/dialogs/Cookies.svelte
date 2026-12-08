@@ -102,10 +102,10 @@
     column-gap: 12px;
     row-gap: 4px;
     padding: 14px;
-    border: 2px solid var(--t-line);
+    border: 2px solid var(--t-key);
     background: var(--t-surface);
     text-align: left;
-    box-shadow: 4px 4px 0 var(--t-line);
+    box-shadow: 4px 4px 0 var(--t-key);
     animation: rise 0.4s var(--t-ease) backwards;
     transition:
       transform var(--t-dur) var(--t-ease),
@@ -115,7 +115,14 @@
   .tile:hover:not(:disabled) {
     background: var(--t-accent);
     transform: translate(-2px, -2px) rotate(-0.6deg);
-    box-shadow: 6px 6px 0 var(--t-line);
+    box-shadow: 6px 6px 0 var(--t-key);
+  }
+  .tile:hover:not(:disabled) .title {
+    color: var(--t-on-accent);
+  }
+  .tile:hover:not(:disabled) .hint {
+    color: var(--t-on-accent);
+    opacity: 0.72;
   }
   .tile:active:not(:disabled) {
     transform: translate(4px, 4px);
@@ -151,6 +158,7 @@
     height: 40px;
     border: 2px solid var(--t-line);
     background: var(--t-bg);
+    color: var(--t-fg);
   }
   .title {
     font: 600 12.5px var(--font-mono);

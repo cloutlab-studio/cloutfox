@@ -40,7 +40,7 @@
     position: relative;
     display: grid;
     grid-template-columns: repeat(var(--n), 1fr);
-    border: 2px solid var(--t-line);
+    border: 2px solid var(--t-key);
     background: var(--t-surface);
   }
   .thumb {
@@ -50,8 +50,8 @@
     left: 0;
     width: calc(100% / var(--n));
     background: var(--t-accent);
-    border-right: 2px solid var(--t-line);
-    border-left: 2px solid var(--t-line);
+    border-right: 2px solid var(--t-key);
+    border-left: 2px solid var(--t-key);
     transform: translateX(calc(var(--i) * 100%));
     transition: transform var(--t-dur) var(--t-ease);
   }
@@ -66,6 +66,9 @@
     letter-spacing: 0.05em;
     white-space: nowrap;
   }
+  button.on {
+    color: var(--t-on-accent);
+  }
   .dark {
     border-color: var(--rail-line);
     background: var(--rail-deep);
@@ -74,9 +77,9 @@
     color: var(--rail-muted);
   }
   .dark button.on {
-    color: var(--t-fg);
+    color: var(--t-on-accent);
   }
   .dark .thumb {
-    border-color: var(--t-fg);
+    border-color: var(--t-on-accent);
   }
 </style>

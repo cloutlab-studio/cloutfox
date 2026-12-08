@@ -12,6 +12,7 @@ from collections.abc import Callable
 
 from ...core.logging import get_logger
 from ...core.strings import get_string
+from . import engine_progress
 
 logger = get_logger("browser.chrome_prefetch")
 
@@ -66,9 +67,11 @@ def _run(log: Callable[[str], None] | None) -> None:
 
     say(get_string("chrome_engine_downloading"))
     try:
-        fetch.install()
+        fetch.install(progress=lambda done, total: engine_progress.report("chrome", done, total))
     except Exception as e:
         logger.exception("Chrome engine download failed")
         say(get_string("chrome_engine_download_failed", error=e))
         return
+    finally:
+        engine_progress.clear("chrome")
     say(get_string("chrome_engine_ready"))

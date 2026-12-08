@@ -33,7 +33,7 @@
     height: 34px;
     overflow: hidden;
     border-bottom: var(--t-border-w) solid var(--t-line);
-    background: var(--t-fg);
+    background: var(--rail);
     color: var(--rail-muted);
     font: 600 11.5px/34px var(--font-mono);
     text-transform: uppercase;
@@ -41,8 +41,8 @@
     white-space: nowrap;
   }
   .ticker.on {
-    background: var(--t-accent);
-    color: var(--t-fg);
+    background: var(--ticker-live);
+    color: var(--ticker-live-ink);
   }
   .track {
     display: flex;

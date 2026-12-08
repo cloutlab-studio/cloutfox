@@ -89,11 +89,18 @@ def test_settings_update_checks_keys_and_types(bridge):
     assert "error" in bridge.settings_update({"sound": "yes"})
     assert "error" in bridge.settings_update({"sound_volume": True})
     assert "error" in bridge.settings_update({"motion": "wild"})
+    assert "error" in bridge.settings_update({"theme": "sepia"})
+    assert "error" in bridge.settings_update({"theme": 1})
+    assert "error" in bridge.settings_update({"search_engine": "bing"})
+    assert "error" in bridge.settings_update({"search_page": "yes"})
+    s = bridge.settings_update({"search_page": False, "search_engine": "google"})
+    assert s["search_page"] is False and s["search_engine"] == "google"
     s = bridge.settings_update(
         {"sound": False, "sound_volume": 250, "warmup_sites": ["bbc.com", "not a site"]}
     )
     assert s["sound"] is False and s["sound_volume"] == 100
     assert s["warmup_sites"] == ["bbc.com"]
+    assert bridge.settings_update({"theme": "dark"})["theme"] == "dark"
 
 
 def test_language_switch_is_saved(bridge):

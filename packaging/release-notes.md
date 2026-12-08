@@ -20,7 +20,7 @@ x86_64 only. Checksums: [`SHA256SUMS`]({download}/SHA256SUMS).
 
 ## First start
 
-- **Camoufox downloads once** on the first launch (about 700 MB); the progress is in the Activity Log.
+- **Camoufox downloads once** on the first launch (about 1.3 GB), with a progress bar above the profile list.
 - **Windows SmartScreen**: the builds are not code-signed yet. Click "More info" → "Run anyway".
 - **Install commands**: `sudo apt install ./cloutfox_{ver}_amd64.deb`, `sudo dnf install ./cloutfox-{ver}-1.x86_64.rpm`, or `chmod +x CloutFox-*.AppImage` and run it.
 - **AI agents**: while CloutFox runs, `claude mcp add --transport http cloutfox http://127.0.0.1:8000/mcp`.

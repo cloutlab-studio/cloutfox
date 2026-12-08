@@ -16,6 +16,7 @@ from typing import Any
 
 from ..core.container import Container
 from ..core.logging import get_logger
+from ..services.browser import engine_progress
 from . import attention
 
 logger = get_logger("ui.push")
@@ -58,7 +59,7 @@ class Pump:
         bl = self._c.browser_launcher
         running = frozenset(bl.running_profile_names())
         warm = tuple(sorted((n, str(self._c.warmup.running(n))) for n in running))
-        return running, warm
+        return running, warm, engine_progress.signature()
 
     def _emit(self, message: dict) -> None:
         # json.dumps escapes everything the page did not write itself (profile

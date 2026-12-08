@@ -2,14 +2,22 @@
   import Counter from "../components/Counter.svelte";
   import Icon, { type IconName } from "../components/Icon.svelte";
   import Kbd from "../components/Kbd.svelte";
-  import Segmented from "../components/Segmented.svelte";
   import * as act from "../lib/actions";
   import { fox } from "../lib/assets";
   import { filterCounts } from "../lib/filters";
   import { flatten, folderTree, rootCount } from "../lib/folders";
-  import { language, t } from "../lib/i18n.svelte";
+  import { t } from "../lib/i18n.svelte";
   import { play } from "../lib/sound";
-  import { app, saveSettings, setFilter, setFolder, setLanguage, type Page } from "../lib/store.svelte";
+  import {
+    app,
+    previewTheme,
+    saveSettings,
+    saveTheme,
+    setFilter,
+    setFolder,
+    type Page,
+  } from "../lib/store.svelte";
+  import { toast } from "../lib/toast.svelte";
 
   let { onpalette }: { onpalette: () => void } = $props();
 
@@ -19,8 +27,19 @@
     { id: "profiles", icon: "users", label: t("nav_profiles") },
     { id: "log", icon: "log", label: t("activity_log") },
     { id: "agents", icon: "bot", label: t("nav_agents") },
-    { id: "settings", icon: "cog", label: t("settings") },
   ]);
+
+  async function switchTheme(): Promise<void> {
+    if (!app.settings) return;
+    const next = app.theme === "dark" ? "light" : "dark";
+    previewTheme(next);
+    play("toggle");
+    const error = await saveTheme(next);
+    if (error) {
+      previewTheme(app.settings?.theme ?? "system");
+      toast(error, "error");
+    }
+  }
 
   function filterLabel(id: string): string {
     if (id.startsWith("tag:")) return `#${id.slice(4)}`;
@@ -214,24 +233,10 @@
   </div>
 
   <div class="foot">
-    <button type="button" class="cmd" data-press onclick={onpalette}>
-      <Icon name="command" size={15} />
-      <span>{t("palette_open")}</span>
-      <Kbd keys="Ctrl+K" />
-    </button>
     <div class="row">
-      <Segmented
-        dark
-        value={language()}
-        options={[
-          { value: "ru", label: "RU" },
-          { value: "en", label: "EN" },
-        ]}
-        onchange={(v) => setLanguage(v)}
-      />
       <button
         type="button"
-        class="sound"
+        class="square sound"
         class:off={!app.settings?.sound}
         title={app.settings?.sound ? t("sound_off") : t("sound_on")}
         data-press
@@ -242,12 +247,52 @@
       >
         <Icon name={app.settings?.sound ? "volume" : "mute"} size={17} />
       </button>
+      <button
+        type="button"
+        class="square command"
+        title={t("palette_open")}
+        aria-label={t("palette_open")}
+        data-press
+        onclick={onpalette}
+      >
+        <Icon name="command" size={16} />
+      </button>
     </div>
-    <span class="ver mono">v{app.version}</span>
+    <div class="footbottom">
+      <button
+        type="button"
+        class="settings"
+        class:on={app.page === "settings"}
+        data-press
+        onclick={() => go("settings")}
+      >
+        <Icon name="cog" size={16} />
+        <span>{t("settings")}</span>
+      </button>
+      <button
+        type="button"
+        class="square theme"
+        data-theme-control
+        title={app.theme === "dark" ? t("theme_to_light") : t("theme_to_dark")}
+        aria-label={app.theme === "dark" ? t("theme_to_light") : t("theme_to_dark")}
+        data-press
+        onclick={switchTheme}
+      >
+        {#key app.theme}
+          <span class="theme-icon">
+            <Icon name={app.theme === "dark" ? "moon" : "sun"} size={17} />
+          </span>
+        {/key}
+      </button>
+      <span class="ver mono">v{app.version}</span>
+    </div>
   </div>
 </nav>
 
 <style>
+  .rail button:focus-visible {
+    outline-color: var(--t-accent);
+  }
   .rail {
     width: 256px;
     height: 100%;
@@ -311,8 +356,12 @@
   .stat.live {
     background: var(--live);
   }
+  .stat.live .num,
   .stat.live .label {
-    color: #dfe7ff;
+    color: var(--on-live);
+  }
+  .stat.live .label {
+    opacity: 0.92;
   }
   .primary {
     display: flex;
@@ -322,7 +371,7 @@
     padding: 0 12px;
     border: 2px solid var(--t-accent);
     background: var(--t-accent);
-    color: var(--t-fg);
+    color: var(--t-on-accent);
     box-shadow: 5px 5px 0 var(--t-accent-2);
     font: 600 12.5px var(--font-mono);
     text-transform: uppercase;
@@ -409,7 +458,7 @@
   }
   .pages button.on {
     background: var(--t-accent);
-    color: var(--t-fg);
+    color: var(--t-on-accent);
     padding-left: 16px;
   }
   .ping {
@@ -613,40 +662,23 @@
   .filters button.on .fcount {
     background: var(--t-accent);
     border-color: var(--t-accent);
-    color: var(--t-fg);
+    color: var(--t-on-accent);
   }
   .foot {
     display: grid;
-    gap: 10px;
-    padding-top: 12px;
-    border-top: 2px solid var(--rail-line);
-  }
-  .cmd {
-    display: flex;
-    align-items: center;
     gap: 8px;
-    padding: 7px 8px;
-    border: 2px dashed var(--rail-line);
-    background: none;
-    color: var(--rail-muted);
-    font: 600 10.5px var(--font-mono);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-  .cmd span {
-    flex: 1;
-    text-align: left;
-  }
-  .cmd:hover {
-    border-color: var(--t-accent);
-    color: var(--t-accent);
+    padding-top: 10px;
+    border-top: 2px solid var(--rail-line);
   }
   .row {
     display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 8px;
+    grid-template-columns: 38px 38px;
+    gap: 6px;
   }
-  .sound {
+  .row .square {
+    height: 38px;
+  }
+  .square {
     width: 38px;
     display: grid;
     place-items: center;
@@ -654,14 +686,76 @@
     background: var(--rail-deep);
     color: var(--t-accent);
   }
+  .command {
+    color: var(--rail-muted);
+  }
   .sound.off {
     color: var(--rail-muted);
   }
-  .sound:hover {
+  .square:hover {
     border-color: var(--t-accent);
+  }
+  .command:hover {
+    color: var(--t-accent);
+  }
+  .theme-icon {
+    display: grid;
+    place-items: center;
+    animation: theme-icon 0.34s var(--t-ease);
+    transition: transform var(--t-dur) var(--t-ease);
+  }
+  .theme:hover .theme-icon {
+    transform: rotate(18deg);
+  }
+  .footbottom {
+    display: grid;
+    grid-template-columns: 1fr 38px auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .footbottom .theme {
+    height: 40px;
+  }
+  .settings {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 2px solid var(--rail-line);
+    background: none;
+    color: var(--rail-ink);
+    font: 600 12px var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    text-align: left;
+    transition:
+      transform var(--t-dur) var(--t-ease),
+      border-color var(--t-dur-fast) linear,
+      background-color var(--t-dur-fast) linear,
+      color var(--t-dur-fast) linear;
+  }
+  .settings span {
+    flex: 1;
+  }
+  .settings:hover {
+    border-color: var(--t-accent);
+    color: var(--t-accent);
+    transform: translateX(2px);
+  }
+  .settings.on {
+    border-color: var(--t-accent);
+    background: var(--t-accent);
+    color: var(--t-on-accent);
   }
   .ver {
     font-size: 10px;
-    color: var(--rail-line);
+    color: var(--rail-muted);
+    opacity: 0.62;
+  }
+  @keyframes theme-icon {
+    from {
+      opacity: 0;
+      transform: rotate(-70deg) scale(0.55);
+    }
   }
 </style>

@@ -39,9 +39,9 @@
     width: min(560px, calc(100vw - 80px));
     display: flex;
     flex-direction: column;
-    border-left: var(--t-border-w) solid var(--t-line);
+    border-left: var(--t-border-w) solid var(--t-key);
     background: var(--t-surface);
-    box-shadow: -10px 0 0 var(--t-line);
+    box-shadow: -10px 0 0 var(--t-shadow);
     animation: slide 0.5s var(--t-ease);
   }
   header {
@@ -51,6 +51,8 @@
     padding: 24px 20px 16px 28px;
     border-bottom: var(--t-border-w) solid var(--t-line);
     background: var(--t-accent);
+    color: var(--t-on-accent);
+    --ib-color: var(--t-on-accent);
   }
   .titles {
     flex: 1;

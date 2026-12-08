@@ -1,5 +1,4 @@
 import os
-import sys
 
 try:
     from dotenv import load_dotenv
@@ -32,23 +31,8 @@ LOG_LEVEL = _env("LOG_LEVEL", "INFO")
 PROXY_CHECK_TIMEOUT = int(_env("PROXY_TIMEOUT", "10"))
 
 
-def system_language() -> str:
-    """Russian on a Russian system, English everywhere else."""
-    if sys.platform == "win32":
-        try:
-            import ctypes
-
-            primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
-        except (AttributeError, OSError):
-            return "en"
-        return "ru" if primary == 0x19 else "en"
-    for key in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        if value := os.environ.get(key):
-            return "ru" if value.lower().startswith("ru") else "en"
-    return "en"
-
-
-LANGUAGE = _env("LANG", "") or system_language()
+# English until the person picks another language in Settings.
+LANGUAGE = _env("LANG", "") or "en"
 
 # The API and /mcp only ever listen on loopback.
 API_HOST = "127.0.0.1"

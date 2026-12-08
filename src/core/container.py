@@ -137,7 +137,7 @@ class Container:
                 self.activity.forget(name)
             self.event_bus.emit()
 
-        launcher.launch_options = lambda: {"geo_guard": self.settings.current.geo_guard}
+        launcher.launch_options = self._launch_options
         launcher.on_launched = launched
         launcher.on_ended = ended
         launcher.on_warmup = warmed
@@ -149,6 +149,24 @@ class Container:
         from .settings import SettingsStore
 
         return self._get("settings", SettingsStore)
+
+    def _launch_options(self) -> dict:
+        """App-wide launch options read at each launch: the geo guard and the page."""
+        from ..ui import appearance
+        from .strings import current_language
+
+        current = self.settings.current
+        theme = current.theme if current.theme in ("light", "dark") else appearance.system_theme()
+        return {
+            "geo_guard": current.geo_guard,
+            "start_page": {
+                "enabled": bool(current.search_page),
+                "engine": current.search_engine,
+                "lang": current.language or current_language(),
+                "theme": theme,
+                "motion": current.motion,
+            },
+        }
 
     @property
     def activity(self):

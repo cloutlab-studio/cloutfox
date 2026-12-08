@@ -14,6 +14,7 @@ from dataclasses import asdict
 from typing import Any
 
 from ...core.config import API_TOKEN
+from ...core.settings import SEARCH_ENGINES
 from ...core.strings import STRINGS, current_language, get_string, set_language
 from ...services import mcp_connect as mcp_connect_service
 from ...services import mcp_setup
@@ -30,6 +31,7 @@ from .common import (
     HEAP_WARN,
     MCP_URL,
     MOTIONS,
+    THEMES,
     _error,
     logger,
 )
@@ -62,6 +64,10 @@ class SettingsMixin:
             ]
         if "motion" in clean and clean["motion"] not in MOTIONS:
             return _error("motion")
+        if "theme" in clean and clean["theme"] not in THEMES:
+            return _error("theme")
+        if "search_engine" in clean and clean["search_engine"] not in SEARCH_ENGINES:
+            return _error("search_engine")
         if "sound_volume" in clean:
             clean["sound_volume"] = max(0, min(100, clean["sound_volume"]))
         if "language" in clean:

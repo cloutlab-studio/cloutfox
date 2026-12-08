@@ -108,6 +108,7 @@
   }
   .list button.on {
     background: var(--t-accent);
+    color: var(--t-on-accent);
   }
   .name {
     flex: 1;
@@ -119,6 +120,10 @@
   .count {
     font-size: 12px;
     color: var(--dim);
+  }
+  .list button.on .count {
+    color: var(--t-on-accent);
+    opacity: 0.72;
   }
   .mark {
     margin-left: 6px;

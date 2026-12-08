@@ -43,6 +43,7 @@
     height: 32px;
     border: 2px solid var(--t-line);
     background: var(--t-accent);
+    color: var(--t-on-accent);
     transform: rotate(-5deg);
   }
   .body {
@@ -72,7 +73,7 @@
   .body :global(.pill.on) {
     background: var(--success);
     border-color: var(--success);
-    color: #fff;
+    color: var(--on-success);
   }
   .body :global(.buttons) {
     display: flex;

@@ -1,5 +1,25 @@
 # Changelog
 
+## [3.5.0] - 2026-12-08
+
+### Added
+- The stdio MCP server installs with `uvx --from git+https://github.com/cloutlab-studio/cloutfox cloutfox-mcp`, for clients that start MCP servers as a command. The README shows the config.
+- A CloutFox search page: new tabs open it, and so does a profile without start pages and without tabs from the last session. Enter searches with DuckDuckGo by default, Google is a button; Settings → Launch turns the page off or makes Google the default. The page follows the light or dark panel theme, is served on `127.0.0.1` and sends a search through the profile's proxy. The page does not open in tabs created by an agent, a download or the fingerprint check, and not during a warm-up.
+- A dark theme for the panel. Settings → Interface offers System, Light and Dark, the rail footer has a quick theme button, and the choice lives in `settings.json`. The window background follows the theme before the page paints. System follows the OS. The night palette is neutral graphite: page structure sits on dim rules, and only buttons, switches and dialogs keep bright bone edges, so what you can press stands out. The live ticker turns black with light type at night instead of a yellow band.
+- The theme switch wipes in from the control with the View Transition API; reduced motion, a background window and older engines switch at once.
+- The interface in German, Spanish, French, Polish and Ukrainian, next to English and Russian. The Windows setup speaks 14 languages.
+- A progress bar above the profile list while the Camoufox browser (about 1.3 GB) or the Chrome engine downloads, with the percentage and megabytes.
+
+### Changed
+- CloutFox starts in English on every system until another language is picked in Settings → Interface; the language switch left the rail. The Windows setup follows the Windows display language and falls back to English, not Russian, and no longer reuses the language of an earlier install.
+- Browser actions over the API refuse selectors longer than 2,000 characters and URLs longer than 8,000.
+- Settings moved to the bottom left of the rail as a wide button, with the theme button next to it and sound and command above, so browser settings and the theme no longer get lost in the navigation.
+
+### Fixed
+- Camoufox profiles did not start on Windows where Smart App Control or another application control policy blocks unsigned native modules: fpgen failed to load `indexed_zstd` ("DLL load failed"). A zstandard reader now stands in for it.
+- Check Proxy marked working SOCKS proxies as dead (the old check had no SOCKS support), broke on logins with special characters and relied on one often slow service. It now uses the same network stack as Check IP and asks four IP services at once.
+- File dialogs opened in the install folder, so saving diagnostics with the suggested name failed with "access denied" on Linux packages. They now open in Downloads.
+
 ## [3.4.1] - 2026-12-04
 
 ### Added

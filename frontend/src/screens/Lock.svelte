@@ -151,7 +151,7 @@
     padding: 10px 0;
     border-top: var(--t-border-w) solid var(--rail-line);
     background: var(--t-accent);
-    color: var(--t-fg);
+    color: var(--t-on-accent);
     font-size: 13px;
     font-weight: 600;
     text-transform: uppercase;
@@ -170,7 +170,7 @@
     display: grid;
     gap: 18px;
     padding: 30px;
-    border: var(--t-border-w) solid var(--t-line);
+    border: var(--t-border-w) solid var(--t-key);
     background: var(--t-surface);
     color: var(--t-fg);
     box-shadow: 10px 10px 0 var(--t-accent);

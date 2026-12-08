@@ -3,8 +3,8 @@
   import { play } from "../lib/sound";
   import Icon, { type IconName } from "./Icon.svelte";
 
-  // accent: yellow, the main action. ink: black (Stop, secondary strong).
-  // outline: white with a black rule. danger: red, destructive. ghost: text only.
+  // accent: yellow, the main action. ink: the inverse button (Stop).
+  // outline: the surface with a rule. danger: red, destructive. ghost: text only.
   type Variant = "accent" | "ink" | "outline" | "danger" | "ghost";
 
   let {
@@ -67,7 +67,7 @@
     gap: 8px;
     height: 38px;
     padding: 0 14px;
-    border: 2px solid var(--t-line);
+    border: 2px solid var(--t-key);
     border-radius: 0;
     background: var(--t-surface);
     color: var(--t-fg);
@@ -75,7 +75,7 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
     white-space: nowrap;
-    box-shadow: var(--shadow) var(--shadow) 0 var(--t-line);
+    box-shadow: var(--shadow) var(--shadow) 0 var(--t-key);
     transition:
       transform var(--t-dur) var(--t-ease),
       box-shadow var(--t-dur) var(--t-ease),
@@ -84,11 +84,11 @@
   }
   .btn:hover:not(:disabled) {
     transform: translate(-2px, -2px);
-    box-shadow: calc(var(--shadow) + 2px) calc(var(--shadow) + 2px) 0 var(--t-line);
+    box-shadow: calc(var(--shadow) + 2px) calc(var(--shadow) + 2px) 0 var(--t-key);
   }
   .btn:active:not(:disabled) {
     transform: translate(var(--shadow), var(--shadow));
-    box-shadow: 0 0 0 var(--t-line);
+    box-shadow: 0 0 0 var(--t-key);
     transition-duration: 0.06s;
   }
   .sm {
@@ -120,17 +120,19 @@
   }
   .ink:hover:not(:disabled) {
     background: var(--live);
-    color: #fff;
+    color: var(--on-live);
   }
   .outline:hover:not(:disabled) {
     background: var(--t-accent);
+    color: var(--t-on-accent);
   }
   .danger {
     background: var(--error);
-    color: #fff;
+    color: var(--on-error);
   }
   .danger:hover:not(:disabled) {
     background: var(--error-deep);
+    color: var(--on-error-deep);
   }
   .ghost {
     border-color: transparent;
@@ -154,7 +156,7 @@
   }
   .btn.busy:disabled {
     color: var(--t-fg);
-    border-color: var(--t-line);
+    border-color: var(--t-key);
     background: var(--t-surface);
   }
 

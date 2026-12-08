@@ -174,6 +174,7 @@
   }
   .menu button.active {
     background: var(--t-accent);
+    color: var(--t-on-accent);
   }
   .menu button.chosen {
     font-weight: 600;

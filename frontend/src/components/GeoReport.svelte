@@ -89,6 +89,7 @@
     padding: 4px 8px;
     border: 2px solid var(--t-line);
     background: var(--t-accent);
+    color: var(--t-on-accent);
     font: 600 11.5px var(--font-mono);
   }
 </style>
